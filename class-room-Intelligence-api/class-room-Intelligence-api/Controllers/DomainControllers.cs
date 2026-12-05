@@ -1,0 +1,150 @@
+#region REFERENCES
+using ClassRoomIntelligence.Api.Controllers.Common;
+using ClassRoomIntelligence.Application.Dtos;
+using ClassRoomIntelligence.Application.Interfaces;
+using Microsoft.AspNetCore.Mvc;
+#endregion REFERENCES
+
+namespace ClassRoomIntelligence.Api.Controllers
+{
+    [Route("api/projetos")]
+    public sealed class ProjetosController : CommonController
+    {
+        private readonly IProjetoService _service;
+        public ProjetosController(IProjetoService service) => _service = service;
+
+        [HttpGet]
+        public async Task<ActionResult<IReadOnlyList<ProjetoDto>>> Listar(CancellationToken ct)
+            => Ok(await _service.ListarAsync(Escopo, ct));
+
+        [HttpPost]
+        public async Task<ActionResult<ProjetoDto>> Criar([FromBody] ProjetoRequestDto dto, CancellationToken ct)
+        {
+            var criado = await _service.CriarAsync(dto, Escopo, ct);
+            return CreatedAtAction(nameof(Listar), new { id = criado.Id }, criado);
+        }
+
+        [HttpPut("{id:int}")]
+        public async Task<ActionResult<ProjetoDto>> Atualizar(int id, [FromBody] ProjetoRequestDto dto, CancellationToken ct)
+            => Ok(await _service.AtualizarAsync(id, dto, Escopo, ct));
+    }
+
+    [Route("api/classes")]
+    public sealed class ClassesController : CommonController
+    {
+        private readonly IClasseService _service;
+        public ClassesController(IClasseService service) => _service = service;
+
+        [HttpGet]
+        public async Task<ActionResult<IReadOnlyList<ClasseDto>>> Listar([FromQuery] int projetoId, CancellationToken ct)
+            => Ok(await _service.ListarAsync(projetoId, Escopo, ct));
+
+        [HttpPost]
+        public async Task<ActionResult<ClasseDto>> Criar([FromBody] ClasseRequestDto dto, CancellationToken ct)
+            => Ok(await _service.CriarAsync(dto, Escopo, ct));
+
+        [HttpGet("{id:int}/alunos")]
+        public async Task<ActionResult<IReadOnlyList<AlunoResumoDto>>> Alunos(int id, CancellationToken ct)
+            => Ok(await _service.ListarAlunosAsync(id, Escopo, ct));
+
+        [HttpPost("{id:int}/matriculas")]
+        public async Task<IActionResult> Matricular(int id, [FromBody] MatriculaRequestDto dto, CancellationToken ct)
+        {
+            await _service.MatricularAsync(id, dto.AlunoId, Escopo, ct);
+            return NoContent();
+        }
+
+        [HttpDelete("{id:int}/matriculas/{alunoId:int}")]
+        public async Task<IActionResult> Desmatricular(int id, int alunoId, CancellationToken ct)
+        {
+            await _service.DesmatricularAsync(id, alunoId, Escopo, ct);
+            return NoContent();
+        }
+    }
+
+    [Route("api/aulas")]
+    public sealed class AulasController : CommonController
+    {
+        private readonly IAulaService _service;
+        public AulasController(IAulaService service) => _service = service;
+
+        [HttpGet]
+        public async Task<ActionResult<IReadOnlyList<AulaDto>>> Listar(
+            [FromQuery] int? classeId, [FromQuery] DateTime? de, [FromQuery] DateTime? ate, CancellationToken ct)
+            => Ok(await _service.ListarAsync(classeId, de, ate, Escopo, ct));
+
+        [HttpGet("{id:int}")]
+        public async Task<ActionResult<AulaDto>> Obter(int id, CancellationToken ct)
+            => Ok(await _service.ObterAsync(id, Escopo, ct));
+
+        [HttpPost]
+        public async Task<ActionResult<AulaDto>> Criar([FromBody] AulaRequestDto dto, CancellationToken ct)
+        {
+            var criada = await _service.CriarAsync(dto, Escopo, ct);
+            return CreatedAtAction(nameof(Obter), new { id = criada.Id }, criada);
+        }
+
+        [HttpPut("{id:int}")]
+        public async Task<ActionResult<AulaDto>> Atualizar(int id, [FromBody] AulaRequestDto dto, CancellationToken ct)
+            => Ok(await _service.AtualizarAsync(id, dto, Escopo, ct));
+
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> Desativar(int id, CancellationToken ct)
+        {
+            await _service.DesativarAsync(id, Escopo, ct);
+            return NoContent();
+        }
+
+        [HttpGet("calendario")]
+        public async Task<ActionResult<IReadOnlyList<EventoCalendarioDto>>> Calendario(
+            [FromQuery] int classeId, [FromQuery] int ano, [FromQuery] int mes, CancellationToken ct)
+            => Ok(await _service.CalendarioAsync(classeId, ano, mes, Escopo, ct));
+
+        [HttpGet("{id:int}/comentarios")]
+        public async Task<ActionResult<IReadOnlyList<ComentarioDto>>> Comentarios(
+            int id, [FromServices] IComentarioService comentarios, CancellationToken ct)
+            => Ok(await comentarios.ListarDaAulaAsync(id, Escopo, ct));
+
+        [HttpPost("{id:int}/comentarios")]
+        public async Task<ActionResult<ComentarioDto>> Comentar(
+            int id, [FromBody] ComentarioRequestDto dto, [FromServices] IComentarioService comentarios, CancellationToken ct)
+            => Ok(await comentarios.ComentarAulaAsync(id, dto, Escopo, ct));
+    }
+
+    [Route("api/comentarios")]
+    public sealed class ComentariosController : CommonController
+    {
+        private readonly IComentarioService _service;
+        public ComentariosController(IComentarioService service) => _service = service;
+
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> Remover(int id, CancellationToken ct)
+        {
+            await _service.RemoverAsync(id, Escopo, ct);
+            return NoContent();
+        }
+    }
+
+    [Route("api/alunos")]
+    public sealed class AlunosController : CommonController
+    {
+        private readonly IAlunoService _service;
+        public AlunosController(IAlunoService service) => _service = service;
+
+        [HttpGet]
+        public async Task<ActionResult<IReadOnlyList<AlunoResumoDto>>> Listar([FromQuery] int? classeId, CancellationToken ct)
+            => Ok(await _service.ListarAsync(classeId, Escopo, ct));
+
+        [HttpGet("{id:int}")]
+        public async Task<ActionResult<AlunoDetalheDto>> Obter(int id, CancellationToken ct)
+            => Ok(await _service.ObterAsync(id, Escopo, ct));
+
+        [HttpGet("{id:int}/comentarios")]
+        public async Task<ActionResult<IReadOnlyList<ComentarioAlunoDto>>> Comentarios(int id, CancellationToken ct)
+            => Ok(await _service.ListarComentariosAsync(id, Escopo, ct));
+
+        [HttpPost("{id:int}/comentarios")]
+        public async Task<ActionResult<ComentarioAlunoDto>> Comentar(int id, [FromBody] ComentarioRequestDto dto, CancellationToken ct)
+            => Ok(await _service.ComentarAsync(id, dto, Escopo, ct));
+    }
+}

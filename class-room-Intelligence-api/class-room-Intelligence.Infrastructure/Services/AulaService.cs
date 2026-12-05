@@ -1,0 +1,179 @@
+#region REFERENCES
+using ClassRoomIntelligence.Application.Dtos;
+using ClassRoomIntelligence.Application.Interfaces;
+using ClassRoomIntelligence.Domain.Entities.ClassRoom;
+using ClassRoomIntelligence.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+#endregion REFERENCES
+
+namespace ClassRoomIntelligence.Infrastructure.Services
+{
+    public sealed class AulaService : IAulaService
+    {
+        private readonly ClassRoomDbContext _db;
+        public AulaService(ClassRoomDbContext db) => _db = db;
+
+        /// <summary>
+        /// Aulas que o usuario pode ver.
+        ///
+        /// ALUNO: matriculado na classe E (aula para a turma OU destinada a ele).
+        /// E a regra RN05, e e o ponto onde uma query errada vaza aula de outro
+        /// aluno -- por isso ela mora num metodo so, reutilizado por todos os
+        /// GET, em vez de repetida em cada endpoint.
+        /// </summary>
+        private IQueryable<Aula> Visiveis(EscopoUsuario e)
+        {
+            var classes = Escopo.ClassesVisiveis(_db, e);
+            var q = _db.Aulas.AsNoTracking().Where(a => a.Ativo && classes.Contains(a.ClasseId));
+
+            if (e.EhAluno && e.AlunoId.HasValue)
+            {
+                var alunoId = e.AlunoId.Value;
+                q = q.Where(a => !a.Destinatarios.Any() || a.Destinatarios.Any(d => d.AlunoId == alunoId));
+            }
+            return q;
+        }
+
+        public async Task<IReadOnlyList<AulaDto>> ListarAsync(int? classeId, DateTime? de, DateTime? ate, EscopoUsuario escopo, CancellationToken ct = default)
+        {
+            var q = Visiveis(escopo);
+            if (classeId.HasValue) q = q.Where(a => a.ClasseId == classeId.Value);
+            if (de.HasValue) q = q.Where(a => a.DataAula >= de.Value.Date);
+            if (ate.HasValue) q = q.Where(a => a.DataAula < ate.Value.Date.AddDays(1));
+
+            return await Projetar(q.OrderByDescending(a => a.DataAula)).ToListAsync(ct);
+        }
+
+        public async Task<AulaDto> ObterAsync(int id, EscopoUsuario escopo, CancellationToken ct = default)
+        {
+            var dto = await Projetar(Visiveis(escopo).Where(a => a.Id == id)).FirstOrDefaultAsync(ct);
+            return dto ?? throw new KeyNotFoundException($"Aula {id} nao encontrada.");   // -> 404
+        }
+
+        public async Task<AulaDto> CriarAsync(AulaRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
+        {
+            await Escopo.GarantirClasseAsync(_db, dto.ClasseId, escopo, ct);
+
+            var data = dto.DataAula.Date;
+            if (await _db.Aulas.AnyAsync(a => a.ClasseId == dto.ClasseId && a.DataAula == data && a.Ativo, ct))
+                throw new InvalidOperationException("Ja existe uma aula nesta data para a classe.");   // -> 409
+
+            // RN06: cada material precisa de exatamente uma fonte.
+            foreach (var m in dto.Materiais)
+            {
+                if (!m.ConteudoValido)
+                    throw new ArgumentException(
+                        $"Material '{m.Titulo ?? m.Tipo.ToString()}': informe arquivo OU link externo, nunca os dois e nunca nenhum.");
+            }
+
+            var aula = new Aula
+            {
+                ClasseId = dto.ClasseId,
+                Titulo = dto.Titulo.Trim(),
+                Conteudo = dto.Conteudo,
+                DataAula = data,
+                Materiais = dto.Materiais.Select((m, i) => new AulaMaterial
+                {
+                    Tipo = m.Tipo,
+                    ArquivoFileId = m.ArquivoFileId,
+                    UrlExterna = string.IsNullOrWhiteSpace(m.UrlExterna) ? null : m.UrlExterna.Trim(),
+                    Titulo = m.Titulo,
+                    Descricao = m.Descricao,
+                    Ordem = i
+                }).ToList()
+            };
+
+            // RN05: destinatarios explicitos; lista vazia = turma inteira.
+            foreach (var alunoId in dto.AlunosDestinatarios.Distinct())
+                aula.Destinatarios.Add(new AulaAluno { AlunoId = alunoId });
+
+            _db.Aulas.Add(aula);
+            await _db.SaveChangesAsync(ct);
+
+            return await ObterAsync(aula.Id, escopo, ct);
+        }
+
+        public async Task<AulaDto> AtualizarAsync(int id, AulaRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
+        {
+            var aula = await _db.Aulas
+                .Include(a => a.Materiais)
+                .FirstOrDefaultAsync(a => a.Id == id && a.Ativo, ct)
+                ?? throw new KeyNotFoundException($"Aula {id} nao encontrada.");
+
+            await Escopo.GarantirClasseAsync(_db, aula.ClasseId, escopo, ct);
+
+            foreach (var m in dto.Materiais)
+                if (!m.ConteudoValido)
+                    throw new ArgumentException("Material sem conteudo: informe arquivo OU link externo.");
+
+            aula.Titulo = dto.Titulo.Trim();
+            aula.Conteudo = dto.Conteudo;
+            aula.DataAula = dto.DataAula.Date;
+
+            // Materiais: substitui o conjunto (mais simples que diff e o volume e
+            // pequeno). NAO apaga o arquivo na Storage -- a exclusao logica da
+            // aula tambem nao apaga; limpeza de orfaos e rotina separada.
+            _db.AulaMateriais.RemoveRange(aula.Materiais);
+            aula.Materiais = dto.Materiais.Select((m, i) => new AulaMaterial
+            {
+                AulaId = aula.Id,
+                Tipo = m.Tipo,
+                ArquivoFileId = m.ArquivoFileId,
+                UrlExterna = string.IsNullOrWhiteSpace(m.UrlExterna) ? null : m.UrlExterna.Trim(),
+                Titulo = m.Titulo,
+                Descricao = m.Descricao,
+                Ordem = i
+            }).ToList();
+
+            // Destinatarios: edicao NAO reescreve quem ja recebeu (mesma logica do
+            // contrato assinado do balcao). So sao recalculados na criacao.
+
+            await _db.SaveChangesAsync(ct);
+            return await ObterAsync(id, escopo, ct);
+        }
+
+        public async Task DesativarAsync(int id, EscopoUsuario escopo, CancellationToken ct = default)
+        {
+            var aula = await _db.Aulas.FirstOrDefaultAsync(a => a.Id == id && a.Ativo, ct)
+                ?? throw new KeyNotFoundException($"Aula {id} nao encontrada.");
+
+            await Escopo.GarantirClasseAsync(_db, aula.ClasseId, escopo, ct);
+
+            aula.Ativo = false;                     // RN10
+            await _db.SaveChangesAsync(ct);
+        }
+
+        public async Task<IReadOnlyList<EventoCalendarioDto>> CalendarioAsync(int classeId, int ano, int mes, EscopoUsuario escopo, CancellationToken ct = default)
+        {
+            await Escopo.GarantirClasseAsync(_db, classeId, escopo, ct);
+
+            var inicio = new DateTime(ano, mes, 1);
+            var fim = inicio.AddMonths(1);
+
+            return await Visiveis(escopo)
+                .Where(a => a.ClasseId == classeId && a.DataAula >= inicio && a.DataAula < fim)
+                .OrderBy(a => a.DataAula)
+                .Select(a => new EventoCalendarioDto { AulaId = a.Id, Titulo = a.Titulo, DataAula = a.DataAula, ClasseId = a.ClasseId })
+                .ToListAsync(ct);
+        }
+
+        private IQueryable<AulaDto> Projetar(IQueryable<Aula> q) =>
+            q.Select(a => new AulaDto
+            {
+                Id = a.Id,
+                ClasseId = a.ClasseId,
+                ClasseNome = a.Classe!.Nome,
+                Titulo = a.Titulo,
+                Conteudo = a.Conteudo,
+                DataAula = a.DataAula,
+                Ativo = a.Ativo,
+                ParaTurmaInteira = !a.Destinatarios.Any(),
+                AlunosDestinatarios = a.Destinatarios.Select(d => d.AlunoId).ToList(),
+                Materiais = a.Materiais.OrderBy(m => m.Ordem).Select(m => new MaterialDto
+                {
+                    Id = m.Id, Tipo = m.Tipo, ArquivoFileId = m.ArquivoFileId,
+                    UrlExterna = m.UrlExterna, Titulo = m.Titulo, Descricao = m.Descricao, Ordem = m.Ordem
+                }).ToList()
+            });
+    }
+}

@@ -1,0 +1,162 @@
+#region REFERENCES
+using ClassRoomIntelligence.Domain.Common.Base;
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+#endregion REFERENCES
+
+namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
+{
+    /// <summary>Tipo de conteudo de um material de aula (CRI-001).</summary>
+    public enum TipoMaterial
+    {
+        Imagem = 1,
+        Pdf = 2,
+        Video = 3,
+        Youtube = 4,
+        Link = 5
+    }
+
+    /// <summary>
+    /// Visibilidade de comentario. A regra que mais expoe dado no sistema:
+    ///   * autor ALUNO   -> sempre Publico (o servico forca, nao confia no DTO);
+    ///   * autor PROFESSOR -> Publico ou Privado;
+    ///   * Privado e lido SOMENTE por professores/ADMIN.
+    /// Filtrar no template nao basta: a projecao do servidor ja remove Privado
+    /// para quem nao e professor.
+    /// </summary>
+    public enum VisibilidadeComentario
+    {
+        Publico = 1,
+        Privado = 2
+    }
+
+    /// <summary>
+    /// Aula semanal de uma classe.
+    ///
+    /// Publicacao para a turma inteira = nenhum registro em AulaAluno.
+    /// Publicacao individual = um AulaAluno por aluno escolhido. NAO duplique a
+    /// aula por aluno: o calendario passaria a mostrar N entradas iguais e a
+    /// edicao deixaria de ser unica.
+    /// </summary>
+    [Table("Aulas", Schema = "ESCOLA")]
+    public sealed class Aula : BaseEntity
+    {
+        [Required]
+        public int ClasseId { get; set; }
+
+        [Required, MaxLength(200)]
+        public string Titulo { get; set; } = string.Empty;
+
+        [Required]
+        public string Conteudo { get; set; } = string.Empty;
+
+        /// <summary>Data da semana em que a aula acontece.</summary>
+        [Required]
+        public DateTime DataAula { get; set; }
+
+        public bool Ativo { get; set; } = true;
+
+        public Classe? Classe { get; set; }
+        public ICollection<AulaMaterial> Materiais { get; set; } = new List<AulaMaterial>();
+        public ICollection<AulaComentario> Comentarios { get; set; } = new List<AulaComentario>();
+        public ICollection<AulaAluno> Destinatarios { get; set; } = new List<AulaAluno>();
+    }
+
+    /// <summary>
+    /// Material de aula. O arquivo (PDF, imagem, video) NAO e gravado aqui:
+    /// vai para a Storage API existente e este registro guarda so o FileId.
+    ///
+    /// INVARIANTE: ArquivoFileId XOR UrlExterna -- nunca os dois, nunca nenhum.
+    /// Sem conteudo e linha orfa; com os dois nao se sabe qual exibir.
+    /// </summary>
+    [Table("AulaMateriais", Schema = "ESCOLA")]
+    public sealed class AulaMaterial : BaseEntity
+    {
+        [Required]
+        public int AulaId { get; set; }
+
+        [Required]
+        public TipoMaterial Tipo { get; set; }
+
+        /// <summary>Arquivo enviado a Storage API (imagem, PDF ou video).</summary>
+        public Guid? ArquivoFileId { get; set; }
+
+        /// <summary>Link externo (YouTube ou URL qualquer).</summary>
+        [MaxLength(1000)]
+        public string? UrlExterna { get; set; }
+
+        [MaxLength(150)]
+        public string? Titulo { get; set; }
+
+        [MaxLength(500)]
+        public string? Descricao { get; set; }
+
+        public int Ordem { get; set; }
+
+        public Aula? Aula { get; set; }
+
+        /// <summary>True quando o material tem exatamente uma fonte de conteudo.</summary>
+        [NotMapped]
+        public bool ConteudoValido =>
+            (ArquivoFileId.HasValue && string.IsNullOrWhiteSpace(UrlExterna)) ||
+            (!ArquivoFileId.HasValue && !string.IsNullOrWhiteSpace(UrlExterna));
+    }
+
+    /// <summary>Comentario de uma aula.</summary>
+    [Table("AulaComentarios", Schema = "ESCOLA")]
+    public sealed class AulaComentario : BaseEntity
+    {
+        [Required]
+        public int AulaId { get; set; }
+
+        [Required]
+        public int AutorId { get; set; }
+
+        [Required, MaxLength(2000)]
+        public string Texto { get; set; } = string.Empty;
+
+        [Required]
+        public VisibilidadeComentario Visibilidade { get; set; } = VisibilidadeComentario.Publico;
+
+        public bool Ativo { get; set; } = true;
+
+        public Aula? Aula { get; set; }
+    }
+
+    /// <summary>
+    /// Destinatario explicito de uma aula. Ausencia de linhas = turma inteira.
+    /// </summary>
+    [Table("AulaAlunos", Schema = "ESCOLA")]
+    public sealed class AulaAluno : BaseEntity
+    {
+        [Required]
+        public int AulaId { get; set; }
+
+        [Required]
+        public int AlunoId { get; set; }
+
+        public Aula? Aula { get; set; }
+    }
+
+    /// <summary>
+    /// Observacao do professor sobre um aluno (area de Alunos).
+    /// Mesma regra de visibilidade do comentario de aula.
+    /// </summary>
+    [Table("AlunoComentarios", Schema = "ESCOLA")]
+    public sealed class AlunoComentario : BaseEntity
+    {
+        [Required]
+        public int AlunoId { get; set; }
+
+        [Required]
+        public int AutorId { get; set; }
+
+        [Required, MaxLength(2000)]
+        public string Texto { get; set; } = string.Empty;
+
+        [Required]
+        public VisibilidadeComentario Visibilidade { get; set; } = VisibilidadeComentario.Publico;
+
+        public bool Ativo { get; set; } = true;
+    }
+}

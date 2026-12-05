@@ -1,0 +1,67 @@
+# ============================================================================
+# docker-compose.yml - Class Room Intelligence (API + SQL Server)
+# ============================================================================
+# Sobe o minimo para o projeto funcionar e ser testado:
+#   * sqlserver : banco novo, volume proprio (nao encosta no do balcao);
+#   * api       : o backend, esperando o banco ficar saudavel.
+#
+# Usar:
+#   Copy-Item .env.example .env    # e preencha MSSQL_SA_PASSWORD e JWT_KEY
+#   docker compose up -d --build
+#
+# API:  http://localhost:5099/swagger
+# Banco: localhost:14339 (sa)
+#
+# As portas sao DIFERENTES das do balcao-Intelligence (5165/14333) de proposito:
+# os dois projetos rodam na mesma maquina e um nao pode derrubar o outro.
+#
+# A Storage API e o WhatsApp/Evolution NAO sobem aqui: sao servicos ja
+# existentes, consumidos por URL. Ver docs/features/FEATURE-class-room-intelligence.md.
+# ============================================================================
+
+name: class-room-intelligence
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      # `:?` faz o compose FALHAR no boot se a variavel nao existir, em vez de
+      # subir o banco com uma senha de exemplo que "parece funcionar".
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?defina MSSQL_SA_PASSWORD no .env}
+    ports:
+      - "127.0.0.1:${SQLSERVER_PORT:-14339}:1433"
+    volumes:
+      - class-room-sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" -b >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./class-room-Intelligence-api
+      dockerfile: Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_URLS: http://+:8080
+      # Host = nome do servico na rede do Compose.
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=ClassRoomIntelligence;User Id=sa;Password=${MSSQL_SA_PASSWORD:?defina MSSQL_SA_PASSWORD no .env};Encrypt=True;TrustServerCertificate=True;"
+      Jwt__Key: ${JWT_KEY:?defina JWT_KEY no .env}
+      Jwt__Issuer: ClassRoomIntelligence.Api
+      Jwt__Audience: ClassRoomIntelligence.Frontend
+      BootstrapAdmin__Email: ${BOOTSTRAP_ADMIN_EMAIL:-admin@classroom.local}
+      BootstrapAdmin__Password: ${BOOTSTRAP_ADMIN_PASSWORD:?defina BOOTSTRAP_ADMIN_PASSWORD no .env}
+    ports:
+      - "127.0.0.1:${API_PORT:-5099}:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  class-room-sqlserver-data:
