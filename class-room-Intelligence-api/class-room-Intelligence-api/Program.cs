@@ -72,11 +72,11 @@ builder.Services
 builder.Services.AddAuthorization();
 
 // ============================================================================
-// CORS (o frontend em dev roda em :4200)
+// CORS (o frontend em dev roda em :4210)
 // ============================================================================
 var origens = config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
 if (builder.Environment.IsDevelopment())
-    origens = origens.Concat(new[] { "http://localhost:4200", "http://localhost:4300" })
+    origens = origens.Concat(new[] { "http://localhost:4210", "http://localhost:4310" })
                      .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
 if (origens.Length > 0)

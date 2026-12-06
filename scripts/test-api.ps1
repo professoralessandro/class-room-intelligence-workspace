@@ -1,6 +1,6 @@
 # Teste funcional da API do Class Room Intelligence.
 $ErrorActionPreference = 'Stop'
-$base = 'http://localhost:5099/api'
+$base = 'http://localhost:5109/api'
 $ok = 0; $fail = 0
 function Check($nome, $cond, $detalhe = '') {
     if ($cond) { Write-Host "  OK    $nome" -ForegroundColor Green; $script:ok++ }

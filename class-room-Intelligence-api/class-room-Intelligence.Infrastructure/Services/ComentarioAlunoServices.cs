@@ -104,6 +104,11 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
         public async Task<IReadOnlyList<AlunoResumoDto>> ListarAsync(int? classeId, EscopoUsuario escopo, CancellationToken ct = default)
         {
+            // Area de alunos e do professor/ADMIN. Sem isto o ALUNO listava os
+            // colegas de turma com e-mail e telefone (o escopo o deixava ver a
+            // classe, mas nao deveria deixa-lo ver as PESSOAS).
+            Escopo.GarantirGestor(escopo);
+
             var classes = Escopo.ClassesVisiveis(_db, escopo);
             var matriculas = _db.Matriculas.AsNoTracking().Where(m => m.Ativo && classes.Contains(m.ClasseId));
             if (classeId.HasValue) matriculas = matriculas.Where(m => m.ClasseId == classeId.Value);

@@ -1,0 +1,41 @@
+# ============================================================================
+# Dockerfile.frontend - Class Room Intelligence (Angular)
+# ============================================================================
+# Multi-stage, mesmo padrao do Dockerfile da API e do balcao-Intelligence:
+#   * build   -> Node compila o Angular (outputMode "static", sem SSR);
+#   * runtime -> nginx serve os arquivos e faz proxy de /api e /storage-api.
+#
+# O contexto de build e a RAIZ do workspace (./), porque o Dockerfile mora la.
+# O .dockerignore na raiz mantem node_modules/dist fora do contexto: sem ele o
+# `COPY` arrastaria centenas de MB e o cache do `npm ci` seria invalidado a
+# cada mudanca de codigo.
+#
+# A app usa URLs RELATIVAS (`/api`, `/storage-api` em environment.ts), que e o
+# que permite servir tudo na mesma origem pelo nginx -- sem CORS no navegador.
+# ============================================================================
+
+FROM node:24-bookworm-slim AS build
+WORKDIR /frontend
+
+# package*.json primeiro: o `npm ci` fica em cache enquanto o codigo muda.
+COPY class-room-Intelligence-frontend/package.json class-room-Intelligence-frontend/package-lock.json ./
+RUN npm ci
+
+COPY class-room-Intelligence-frontend/ ./
+
+# `ng build` (configuracao production, que e a default) -> dist/<projeto>/browser.
+RUN npm run build
+
+# ---------------------------------------------------------------------------
+FROM nginx:1.27-alpine AS runtime
+
+# Configuracao propria: SPA fallback + proxy para a API e a Storage API.
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+
+COPY --from=build /frontend/dist/class-room-Intelligence-frontend/browser /usr/share/nginx/html
+
+# tzdata: sem ele o "hoje" do calendario e os rotulos de data saem em UTC.
+RUN apk add --no-cache tzdata
+ENV TZ=America/Sao_Paulo
+
+EXPOSE 80

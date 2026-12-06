@@ -37,10 +37,10 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 ENV TZ=America/Sao_Paulo \
-    ASPNETCORE_URLS=http://+:8080 \
+    ASPNETCORE_URLS=http://+:8090 \
     DOTNET_RUNNING_IN_CONTAINER=true
 
 COPY --from=build /app/publish .
 
-EXPOSE 8080
+EXPOSE 8090
 ENTRYPOINT ["dotnet", "class-room-Intelligence-api.dll"]

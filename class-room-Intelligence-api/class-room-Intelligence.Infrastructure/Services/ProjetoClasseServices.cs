@@ -48,6 +48,26 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 throw new UnauthorizedAccessException($"Classe {classeId} nao pertence ao usuario.");
         }
 
+        /// <summary>
+        /// Garante que o usuario e ADMIN ou PROFESSOR; senao 403.
+        ///
+        /// Existe porque ESCOPO nao e o mesmo que PERMISSAO. O ALUNO enxerga a
+        /// classe em que esta matriculado, e por isso `GarantirClasseAsync`
+        /// passa -- mas ele nao pode PUBLICAR, EDITAR, REMOVER aula, MATRICULAR
+        /// aluno nem criar projeto/turma. Sem esta checagem, `[Authorize]`
+        /// (que so exige estar logado) deixava o aluno escrever na turma do
+        /// professor: a varredura de permissoes provou que um ALUNO conseguiu
+        /// criar e desativar aulas.
+        ///
+        /// ADMIN e PROFESSOR passam aqui e a checagem de escopo continua
+        /// valendo para eles -- o professor so age nas classes dele.
+        /// </summary>
+        public static void GarantirGestor(EscopoUsuario e)
+        {
+            if (!e.EhAdmin && !e.EhProfessor)
+                throw new UnauthorizedAccessException("Somente professor ou ADMIN pode alterar projetos, classes e aulas.");
+        }
+
         /// <summary>Garante que o aluno tem matricula ativa em alguma classe do professor.</summary>
         public static async Task GarantirAlunoDoProfessorAsync(ClassRoomDbContext db, int alunoId, EscopoUsuario e, CancellationToken ct)
         {
@@ -92,6 +112,8 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
         public async Task<ProjetoDto> CriarAsync(ProjetoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
         {
+            Escopo.GarantirGestor(escopo);
+
             // RN02: o dono vem do token.
             var professorId = escopo.EhAdmin
                 ? (escopo.ProfessorId ?? escopo.UsuarioId)
@@ -110,6 +132,8 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
         public async Task<ProjetoDto> AtualizarAsync(int id, ProjetoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
         {
+            Escopo.GarantirGestor(escopo);
+
             var visiveis = Escopo.ProjetosVisiveis(_db, escopo);
             var projeto = await _db.Projetos.FirstOrDefaultAsync(p => p.Id == id && visiveis.Contains(p.Id), ct)
                 ?? throw new KeyNotFoundException($"Projeto {id} nao encontrado.");
@@ -150,6 +174,8 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
         public async Task<ClasseDto> CriarAsync(ClasseRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
         {
+            Escopo.GarantirGestor(escopo);
+
             var projetos = Escopo.ProjetosVisiveis(_db, escopo);
             if (!await projetos.AnyAsync(p => p == dto.ProjetoId, ct))
                 throw new UnauthorizedAccessException($"Projeto {dto.ProjetoId} nao pertence ao usuario.");
@@ -167,6 +193,9 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
         public async Task<IReadOnlyList<AlunoResumoDto>> ListarAlunosAsync(int classeId, EscopoUsuario escopo, CancellationToken ct = default)
         {
+            // Escopo sozinho nao basta: o ALUNO enxerga a propria turma e, sem
+            // esta checagem, recebia nome/e-mail/telefone dos colegas.
+            Escopo.GarantirGestor(escopo);
             await Escopo.GarantirClasseAsync(_db, classeId, escopo, ct);
 
             return await _db.Matriculas.AsNoTracking()
@@ -181,6 +210,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
         public async Task MatricularAsync(int classeId, int alunoId, EscopoUsuario escopo, CancellationToken ct = default)
         {
+            Escopo.GarantirGestor(escopo);
             await Escopo.GarantirClasseAsync(_db, classeId, escopo, ct);
 
             var alunoExiste = await _db.Usuarios.AnyAsync(u => u.Id == alunoId && u.Ativo && u.Perfil == "ALUNO", ct);
@@ -195,6 +225,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
         public async Task DesmatricularAsync(int classeId, int alunoId, EscopoUsuario escopo, CancellationToken ct = default)
         {
+            Escopo.GarantirGestor(escopo);
             await Escopo.GarantirClasseAsync(_db, classeId, escopo, ct);
 
             var matricula = await _db.Matriculas.FirstOrDefaultAsync(m => m.ClasseId == classeId && m.AlunoId == alunoId && m.Ativo, ct)

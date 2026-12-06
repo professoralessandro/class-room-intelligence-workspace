@@ -1,0 +1,612 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { forkJoin, of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
+import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
+import { mensagemErro } from '../../core/auth.interceptor';
+import { Aula, Classe, Comentario, Material, Projeto, TipoMaterial, Visibilidade } from '../../core/models';
+import { StorageFilesService } from '../../core/storage-files.service';
+
+/**
+ * Aulas.
+ *
+ * O fluxo principal: escolher a turma, escrever a aula, anexar materiais
+ * (arquivo -> Storage API, ou link) e publicar para a turma ou para alunos
+ * especificos. Abaixo da lista, os comentarios da aula aberta.
+ */
+@Component({
+  selector: 'app-aulas',
+  standalone: true,
+  imports: [ReactiveFormsModule, FormsModule],
+  template: `
+    <div class="stack">
+      <header class="between">
+        <div>
+          <h1>Aulas</h1>
+          <p class="muted">Publique a aula da semana com os materiais.</p>
+        </div>
+        @if (auth.podeGerenciar()) {
+          <button class="btn btn-accent" type="button" (click)="abrirFormulario()">+ Nova aula</button>
+        }
+      </header>
+
+      @if (erro()) { <div class="alert alert-erro" role="alert">{{ erro() }}</div> }
+      @if (aviso()) { <div class="alert alert-ok" role="status">{{ aviso() }}</div> }
+
+      <div class="filtros card">
+        <div class="field" style="margin:0">
+          <label for="filtro-turma">Turma</label>
+          <select id="filtro-turma" class="select" [ngModel]="classeFiltro()" (ngModelChange)="filtrar($event)">
+            <option [ngValue]="null">Todas as turmas</option>
+            @for (g of classesPorProjeto(); track g.projetoId) {
+              <optgroup [label]="g.projetoNome">
+                @for (c of g.classes; track c.id) { <option [ngValue]="c.id">{{ c.nome }}</option> }
+              </optgroup>
+            }
+          </select>
+        </div>
+        <div class="field" style="margin:0">
+          <label for="filtro-busca">Buscar</label>
+          <input id="filtro-busca" class="input" [ngModel]="busca()" (ngModelChange)="busca.set($event)"
+                 placeholder="Titulo da aula" />
+        </div>
+      </div>
+
+      @if (carregando()) {
+        <div class="stack"><div class="skeleton" style="height:88px"></div><div class="skeleton" style="height:88px"></div></div>
+      } @else if (visiveis().length === 0) {
+        <div class="vazio">
+          <strong>Nenhuma aula</strong>
+          {{ busca() ? 'Nenhuma aula com esse titulo.' : 'Publique a primeira aula desta turma.' }}
+        </div>
+      } @else {
+        <div class="stack">
+          @for (a of visiveis(); track a.id) {
+            <article class="card aula" [class.aberta]="aulaAberta()?.id === a.id">
+              <div class="between">
+                <div class="row">
+                  <div class="data">
+                    <span class="dia">{{ dia(a.dataAula) }}</span>
+                    <span class="mes">{{ mes(a.dataAula) }}</span>
+                  </div>
+                  <div>
+                    <h3>{{ a.titulo }}</h3>
+                    <span class="muted small">{{ a.classeNome }} · {{ a.materiais.length }} material(is)</span>
+                  </div>
+                </div>
+                <div class="row">
+                  <span class="badge" [class.badge-brand]="a.paraTurmaInteira" [class.badge-accent]="!a.paraTurmaInteira">
+                    {{ a.paraTurmaInteira ? 'Turma inteira' : 'Individual' }}
+                  </span>
+                  <button class="btn btn-ghost btn-sm" type="button" (click)="abrirAula(a)">
+                    {{ aulaAberta()?.id === a.id ? 'Fechar' : 'Abrir' }}
+                  </button>
+                  @if (auth.podeGerenciar()) {
+                    <button class="btn btn-danger btn-sm" type="button" (click)="desativar(a)"
+                            [disabled]="processando()">Remover</button>
+                  }
+                </div>
+              </div>
+
+              @if (aulaAberta()?.id === a.id) {
+                <div class="detalhe">
+                  <p class="conteudo">{{ a.conteudo }}</p>
+
+                  @if (a.materiais.length) {
+                    <div class="materiais">
+                      @for (m of a.materiais; track m.id) {
+                        <div class="material">
+                          <span class="tipo">{{ icone(m.tipo) }}</span>
+                          <div class="grow">
+                            <strong class="small">{{ m.titulo || rotuloTipo(m.tipo) }}</strong>
+                            <div class="muted small">{{ rotuloTipo(m.tipo) }}</div>
+                          </div>
+                          @if (m.arquivoFileId) {
+                            <a class="btn btn-ghost btn-sm" [href]="storage.publicFileUrl(m.arquivoFileId)"
+                               target="_blank" rel="noopener">Abrir arquivo</a>
+                          } @else if (m.urlExterna) {
+                            <a class="btn btn-ghost btn-sm" [href]="m.urlExterna" target="_blank" rel="noopener">Abrir link</a>
+                          }
+                        </div>
+                      }
+                    </div>
+                  } @else {
+                    <p class="muted small">Sem materiais anexados.</p>
+                  }
+
+                  <section class="comentarios">
+                    <h4>Comentarios</h4>
+                    @if (comentarios().length === 0) {
+                      <p class="muted small">Nenhum comentario ainda.</p>
+                    } @else {
+                      <ul class="lista-comentarios">
+                        @for (c of comentarios(); track c.id) {
+                          <li [class.privado]="c.visibilidade === 'Privado'">
+                            <div class="between">
+                              <strong class="small">{{ c.autorNome }}</strong>
+                              @if (c.visibilidade === 'Privado') {
+                                <span class="badge badge-danger">Privado</span>
+                              }
+                            </div>
+                            <p class="small">{{ c.texto }}</p>
+                          </li>
+                        }
+                      </ul>
+                    }
+
+                    <form class="novo-comentario" [formGroup]="formComentario" (ngSubmit)="comentar()">
+                      <textarea class="textarea" formControlName="texto" placeholder="Escreva um comentario..."
+                                aria-label="Novo comentario"></textarea>
+                      <div class="row">
+                        <!-- Aluno nao ve o seletor: o backend forca Publico (RN03). -->
+                        @if (auth.podeVerPrivado()) {
+                          <select class="select" formControlName="visibilidade" aria-label="Visibilidade">
+                            <option value="Publico">Publico</option>
+                            <option value="Privado">Privado (so professores)</option>
+                          </select>
+                        }
+                        <button class="btn btn-primary btn-sm" type="submit" [disabled]="comentando()">
+                          {{ comentando() ? 'Enviando...' : 'Comentar' }}
+                        </button>
+                      </div>
+                    </form>
+                  </section>
+                </div>
+              }
+            </article>
+          }
+        </div>
+      }
+    </div>
+
+    @if (drawer()) {
+      <div class="overlay" (click)="fecharFormulario()"></div>
+      <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="titulo-aula">
+        <div class="between">
+          <h2 id="titulo-aula">Nova aula</h2>
+          <button class="btn btn-ghost btn-sm" type="button" (click)="fecharFormulario()" aria-label="Fechar">✕</button>
+        </div>
+
+        <form [formGroup]="form" (ngSubmit)="publicar()" novalidate style="margin-top:1.25rem">
+          @if (erroForm()) { <div class="alert alert-erro" role="alert">{{ erroForm() }}</div> }
+
+          <div class="field">
+            <label for="turma">Turma</label>
+            <select id="turma" class="select" [formControl]="form.controls.classeId"
+                    (change)="aoTrocarTurma(form.controls.classeId.value)">
+              <option [ngValue]="null">Selecione...</option>
+              @for (g of classesPorProjeto(); track g.projetoId) {
+                <optgroup [label]="g.projetoNome">
+                  @for (c of g.classes; track c.id) { <option [ngValue]="c.id">{{ c.nome }}</option> }
+                </optgroup>
+              }
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="titulo">Titulo</label>
+            <input id="titulo" class="input" formControlName="titulo" placeholder="Ex.: Equacoes de 1o grau" />
+            @if (form.controls.titulo.touched && form.controls.titulo.invalid) {
+              <span class="erro-campo">Informe o titulo.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="data">Data da aula</label>
+            <input id="data" class="input" type="date" formControlName="dataAula" />
+            @if (form.controls.dataAula.touched && form.controls.dataAula.invalid) {
+              <span class="erro-campo">Informe a data.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="conteudo">Conteudo</label>
+            <textarea id="conteudo" class="textarea" formControlName="conteudo"
+                      placeholder="O que sera visto nesta aula"></textarea>
+            @if (form.controls.conteudo.touched && form.controls.conteudo.invalid) {
+              <span class="erro-campo">Informe o conteudo.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="destino">Publicar para</label>
+            <select id="destino" class="select" [ngModel]="modoDestino()" (ngModelChange)="modoDestino.set($event)"
+                    [ngModelOptions]="{ standalone: true }">
+              <option value="turma">Turma inteira</option>
+              <option value="alunos">Alunos especificos</option>
+            </select>
+          </div>
+
+          @if (modoDestino() === 'alunos') {
+            <div class="field">
+              <label>Alunos</label>
+              @if (alunosDaTurma().length === 0) {
+                <span class="hint">Selecione a turma para listar os alunos.</span>
+              } @else {
+                <div class="lista-alunos check-lista">
+                  @for (al of alunosDaTurma(); track al.id) {
+                    <label class="check">
+                      <input type="checkbox" [checked]="destinatarios().includes(al.id)"
+                             (change)="alternarDestinatario(al.id)" />
+                      {{ al.nome }}
+                    </label>
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          <div class="field">
+            <label>Materiais</label>
+
+            <div class="row wrap">
+              <select class="select" style="max-width:150px" [ngModel]="tipoNovo()" (ngModelChange)="tipoNovo.set($event)"
+                      [ngModelOptions]="{ standalone: true }" aria-label="Tipo de material">
+                <option value="Youtube">YouTube</option>
+                <option value="Link">Link</option>
+                <option value="Pdf">PDF</option>
+                <option value="Imagem">Imagem</option>
+                <option value="Video">Video</option>
+              </select>
+
+              @if (tipoNovo() === 'Youtube' || tipoNovo() === 'Link') {
+                <input class="input grow" [ngModel]="urlNova()" (ngModelChange)="urlNova.set($event)"
+                       [ngModelOptions]="{ standalone: true }" placeholder="https://..." aria-label="URL do material"
+                       (keydown.enter)="$event.preventDefault(); adicionarLink()" />
+                <button class="btn btn-ghost btn-sm" type="button" (click)="adicionarLink()">Adicionar</button>
+              } @else {
+                <input class="input grow" type="file" (change)="enviarArquivo($event)"
+                       [accept]="tipoNovo() === 'Pdf' ? 'application/pdf' : tipoNovo() === 'Imagem' ? 'image/*' : 'video/*'"
+                       aria-label="Arquivo do material" />
+              }
+            </div>
+
+            @if (enviando()) { <span class="hint">Enviando para a Storage API...</span> }
+            @if (erroMaterial()) { <span class="erro-campo">{{ erroMaterial() }}</span> }
+
+            @if (materiais().length) {
+              <ul class="lista-materiais">
+                @for (m of materiais(); track $index) {
+                  <li>
+                    <span>{{ icone(m.tipo) }} {{ m.titulo || rotuloTipo(m.tipo) }}</span>
+                    <button class="btn btn-ghost btn-sm" type="button" (click)="removerMaterial($index)" aria-label="Remover">✕</button>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+
+          <button class="btn btn-primary btn-block" type="submit" [disabled]="salvando()">
+            {{ salvando() ? 'Publicando...' : 'Publicar aula' }}
+          </button>
+        </form>
+      </aside>
+    }
+  `,
+  styles: [`
+    .filtros { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; }
+    .data {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      width: 48px; height: 48px; border-radius: var(--r-md); background: var(--brand-soft); color: var(--brand);
+      flex: 0 0 auto;
+    }
+    .dia { font-weight: 800; font-size: 1.05rem; line-height: 1; }
+    .mes { font-size: .68rem; text-transform: uppercase; font-weight: 700; }
+    .aula.aberta { border-color: #c7d2fe; box-shadow: 0 0 0 3px var(--brand-soft); }
+    .detalhe { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 1rem; }
+    .conteudo { white-space: pre-wrap; }
+
+    .materiais { display: flex; flex-direction: column; gap: .4rem; }
+    .material { display: flex; align-items: center; gap: .6rem; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: var(--r-md); background: #fcfdff; }
+    .tipo { font-size: 1rem; }
+
+    .comentarios { border-top: 1px dashed var(--line); padding-top: 1rem; }
+    .comentarios h4 { font-size: .9rem; margin-bottom: .6rem; }
+    .lista-comentarios { list-style: none; margin: 0 0 .8rem; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+    .lista-comentarios li { padding: .6rem .75rem; border-radius: var(--r-md); background: var(--canvas); }
+    .lista-comentarios li.privado { background: var(--danger-soft); border: 1px solid #fecaca; }
+    .novo-comentario { display: flex; flex-direction: column; gap: .5rem; }
+    .novo-comentario .textarea { min-height: 68px; }
+
+    .overlay { position: fixed; inset: 0; background: rgba(15,23,42,.35); z-index: 40; }
+    .drawer {
+      position: fixed; top: 0; right: 0; height: 100vh; width: min(520px, 100%);
+      background: var(--surface); z-index: 50; padding: 1.5rem; overflow-y: auto;
+      box-shadow: var(--shadow-lg); animation: entrar .18s ease;
+    }
+    @keyframes entrar { from { transform: translateX(24px); opacity: 0 } to { transform: none; opacity: 1 } }
+
+    .lista-alunos { display: flex; flex-direction: column; gap: .3rem; max-height: 160px; overflow-y: auto; padding: .4rem; border: 1px solid var(--line); border-radius: var(--r-md); }
+    .check { display: flex; align-items: center; gap: .5rem; font-size: .88rem; }
+    .lista-materiais { list-style: none; margin: .6rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .3rem; }
+    .lista-materiais li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .4rem .6rem; background: var(--canvas); border-radius: var(--r-sm); font-size: .86rem; }
+
+    @media (max-width: 640px) {
+      .filtros { grid-template-columns: 1fr; }
+      /* Cabecalho do card de aula: data + titulo + acoes nao cabem em 390px.
+         Empilha e deixa a linha de acoes quebrar em vez de estourar a pagina. */
+      .aula > .between { flex-wrap: wrap; align-items: flex-start; }
+      .aula > .between > .row:last-child { flex-wrap: wrap; width: 100%; }
+      .aula > .between > .row:last-child .btn { flex: 1 1 auto; }
+    }
+  `],
+})
+export class AulasComponent {
+  private readonly api = inject(ApiService);
+  private readonly fb = inject(FormBuilder);
+  readonly auth = inject(AuthService);
+  readonly storage = inject(StorageFilesService);
+
+  readonly aulas = signal<Aula[]>([]);
+  readonly classes = signal<Classe[]>([]);
+
+  /**
+   * Turmas agrupadas por projeto.
+   *
+   * O nome da turma so e unico DENTRO do projeto (indice (ProjetoId, Nome)).
+   * Uma lista achatada mostrava "Turma A" tres vezes sem dizer de qual
+   * projeto -- o usuario escolhia a turma errada sem ter como saber.
+   */
+  readonly classesPorProjeto = computed(() => {
+    const grupos = new Map<number, { projetoId: number; projetoNome: string; classes: Classe[] }>();
+    for (const c of this.classes()) {
+      const g = grupos.get(c.projetoId) ?? {
+        projetoId: c.projetoId,
+        projetoNome: c.projetoNome ?? `Projeto ${c.projetoId}`,
+        classes: [],
+      };
+      g.classes.push(c);
+      grupos.set(c.projetoId, g);
+    }
+    return [...grupos.values()]
+      .map((g) => ({ ...g, classes: [...g.classes].sort((a, b) => a.nome.localeCompare(b.nome)) }))
+      .sort((a, b) => a.projetoNome.localeCompare(b.projetoNome));
+  });
+  readonly carregando = signal(true);
+  readonly erro = signal<string | null>(null);
+  readonly aviso = signal<string | null>(null);
+
+  readonly classeFiltro = signal<number | null>(null);
+  readonly busca = signal('');
+  readonly aulaAberta = signal<Aula | null>(null);
+  readonly comentarios = signal<Comentario[]>([]);
+  readonly comentando = signal(false);
+  readonly processando = signal(false);
+
+  readonly drawer = signal(false);
+  readonly salvando = signal(false);
+  readonly erroForm = signal<string | null>(null);
+
+  readonly modoDestino = signal<'turma' | 'alunos'>('turma');
+  readonly alunosDaTurma = signal<{ id: number; nome: string }[]>([]);
+  readonly destinatarios = signal<number[]>([]);
+
+  readonly tipoNovo = signal<TipoMaterial>('Youtube');
+  readonly urlNova = signal('');
+  readonly materiais = signal<Material[]>([]);
+  readonly enviando = signal(false);
+  readonly erroMaterial = signal<string | null>(null);
+
+  readonly form = this.fb.nonNullable.group({
+    classeId: [null as number | null, [Validators.required]],
+    titulo: ['', [Validators.required, Validators.maxLength(200)]],
+    dataAula: ['', [Validators.required]],
+    conteudo: ['', [Validators.required]],
+  });
+
+  readonly formComentario = this.fb.nonNullable.group({
+    texto: ['', [Validators.required, Validators.maxLength(2000)]],
+    visibilidade: ['Publico' as Visibilidade, [Validators.required]],
+  });
+
+  readonly visiveis = computed(() => {
+    const termo = this.busca().trim().toLowerCase();
+    if (!termo) return this.aulas();
+    return this.aulas().filter((a) => a.titulo.toLowerCase().includes(termo));
+  });
+
+  constructor() {
+    this.carregarClasses();
+    this.carregarAulas();
+  }
+
+  carregarClasses(): void {
+    this.api.listarProjetos().subscribe({
+      next: (projetos: Projeto[]) => {
+        if (projetos.length === 0) return;
+        const pedidos = projetos.map((p) =>
+          this.api.listarClasses(p.id).pipe(
+            catchError(() => of([] as Classe[])),
+            // O DTO de classe nao traz o nome do projeto; carimba aqui para o
+            // <optgroup> e para qualquer rotulo que precise do contexto.
+            map((cs) => cs.map((c) => ({ ...c, projetoNome: p.nome }))),
+          ),
+        );
+        forkJoin(pedidos).subscribe((listas) => {
+          this.classes.set(listas.flat());
+        });
+      },
+      error: (e) => this.erro.set(mensagemErro(e)),
+    });
+  }
+
+  carregarAulas(): void {
+    this.carregando.set(true);
+    this.api.listarAulas({ classeId: this.classeFiltro() ?? undefined }).subscribe({
+      next: (a) => { this.aulas.set(a); this.carregando.set(false); },
+      error: (e) => { this.carregando.set(false); this.erro.set(mensagemErro(e)); },
+    });
+  }
+
+  filtrar(id: number | null): void {
+    this.classeFiltro.set(id);
+    this.aulaAberta.set(null);
+    this.carregarAulas();
+  }
+
+  abrirAula(a: Aula): void {
+    if (this.aulaAberta()?.id === a.id) { this.aulaAberta.set(null); return; }
+    this.aulaAberta.set(a);
+    this.formComentario.reset({ texto: '', visibilidade: 'Publico' });
+    this.api.listarComentarios(a.id).subscribe({
+      next: (c) => this.comentarios.set(c),
+      error: (e) => this.erro.set(mensagemErro(e)),
+    });
+  }
+
+  comentar(): void {
+    const aula = this.aulaAberta();
+    if (!aula || this.formComentario.invalid) { this.formComentario.markAllAsTouched(); return; }
+    this.comentando.set(true);
+    const { texto, visibilidade } = this.formComentario.getRawValue();
+    // Aluno nao tem o seletor: manda Publico sempre (o backend forca de qualquer
+    // forma, mas explicitamente evita um 403 de "privado" que o aluno nao pediu).
+    const vis = this.auth.podeVerPrivado() ? visibilidade : 'Publico';
+    this.api.comentar(aula.id, texto.trim(), vis).subscribe({
+      next: (c) => {
+        this.comentando.set(false);
+        this.comentarios.update((lista) => [...lista, c]);
+        this.formComentario.reset({ texto: '', visibilidade: 'Publico' });
+      },
+      error: (e) => { this.comentando.set(false); this.erro.set(mensagemErro(e)); },
+    });
+  }
+
+  desativar(a: Aula): void {
+    if (!confirm(`Remover a aula "${a.titulo}"? O historico fica preservado (exclusao logica).`)) return;
+    this.processando.set(true);
+    this.api.desativarAula(a.id).subscribe({
+      next: () => {
+        this.processando.set(false);
+        this.aviso.set('Aula removida.');
+        if (this.aulaAberta()?.id === a.id) this.aulaAberta.set(null);
+        this.carregarAulas();
+      },
+      error: (e) => { this.processando.set(false); this.erro.set(mensagemErro(e)); },
+    });
+  }
+
+  abrirFormulario(): void {
+    this.form.reset({ classeId: this.classeFiltro(), titulo: '', dataAula: '', conteudo: '' });
+    if (this.classeFiltro()) this.aoTrocarTurma(this.classeFiltro());
+    this.materiais.set([]);
+    this.destinatarios.set([]);
+    this.modoDestino.set('turma');
+    this.erroForm.set(null);
+    this.erroMaterial.set(null);
+    this.drawer.set(true);
+  }
+  fecharFormulario(): void { this.drawer.set(false); }
+
+  aoTrocarTurma(id: number | null): void {
+    this.form.controls.classeId.setValue(id);
+    this.alunosDaTurma.set([]);
+    if (!id) return;
+    this.api.listarAlunosDaClasse(id).subscribe({
+      next: (a) => this.alunosDaTurma.set(a.map((x) => ({ id: x.id, nome: x.nome }))),
+      error: () => { /* turma sem aluno e valida */ },
+    });
+  }
+
+  alternarDestinatario(id: number): void {
+    this.destinatarios.update((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+  }
+
+  adicionarLink(): void {
+    const url = this.urlNova().trim();
+    if (!url) return;
+    this.erroMaterial.set(null);
+    this.materiais.update((l) => [
+      ...l,
+      { tipo: this.tipoNovo(), urlExterna: url, titulo: this.tituloDoLink(url) },
+    ]);
+    this.urlNova.set('');
+  }
+
+  /**
+   * Envia o arquivo para a Storage API e guarda SO o fileId (RN07).
+   * O backend do class-room nunca recebe o binario.
+   */
+  enviarArquivo(ev: Event): void {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    // A Storage API limita upload a 5 MB (RequestSizeLimit nos endpoints).
+    // Falhar aqui evita uma ida ao servidor que terminaria em 413 generico.
+    if (file.size > 5 * 1024 * 1024) {
+      this.erroMaterial.set('Arquivo acima de 5 MB. Para videos, use um link do YouTube.');
+      input.value = '';
+      return;
+    }
+
+    this.enviando.set(true);
+    this.erroMaterial.set(null);
+    this.storage.uploadFile(file, file.name, 'Material de aula').subscribe({
+      next: (ref) => {
+        this.enviando.set(false);
+        this.materiais.update((l) => [
+          ...l,
+          { tipo: this.tipoNovo(), arquivoFileId: ref.id, titulo: file.name },
+        ]);
+        input.value = '';
+      },
+      error: (e) => {
+        this.enviando.set(false);
+        this.erroMaterial.set(`Falha no upload: ${mensagemErro(e)}`);
+        input.value = '';
+      },
+    });
+  }
+
+  removerMaterial(i: number): void {
+    this.materiais.update((l) => l.filter((_, idx) => idx !== i));
+  }
+
+  publicar(): void {
+    if (this.form.invalid) { this.form.markAllAsTouched(); return; }
+    const v = this.form.getRawValue();
+    if (this.modoDestino() === 'alunos' && this.destinatarios().length === 0) {
+      this.erroForm.set('Selecione ao menos um aluno, ou publique para a turma inteira.');
+      return;
+    }
+
+    this.salvando.set(true);
+    this.erroForm.set(null);
+
+    this.api.criarAula({
+      classeId: v.classeId!,
+      titulo: v.titulo.trim(),
+      conteudo: v.conteudo,
+      // YYYY-MM-DD: DateTime do C# recebe isso como meia-noite; enviar o
+      // ISO completo com fuso deslocaria a data em um dia.
+      dataAula: v.dataAula,
+      alunosDestinatarios: this.modoDestino() === 'alunos' ? this.destinatarios() : [],
+      materiais: this.materiais(),
+    }).subscribe({
+      next: () => {
+        this.salvando.set(false);
+        this.fecharFormulario();
+        this.aviso.set('Aula publicada.');
+        this.carregarAulas();
+      },
+      error: (e) => { this.salvando.set(false); this.erroForm.set(mensagemErro(e)); },
+    });
+  }
+
+  dia(iso: string): string { return String(new Date(iso).getDate()).padStart(2, '0'); }
+  mes(iso: string): string {
+    return ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][new Date(iso).getMonth()];
+  }
+  rotuloTipo(t: TipoMaterial): string {
+    return { Imagem: 'Imagem', Pdf: 'PDF', Video: 'Video', Youtube: 'YouTube', Link: 'Link' }[t];
+  }
+  icone(t: TipoMaterial): string {
+    return { Imagem: '🖼', Pdf: '📄', Video: '🎬', Youtube: '▶', Link: '🔗' }[t];
+  }
+  private tituloDoLink(url: string): string {
+    if (url.includes('youtu')) return 'Videoaula (YouTube)';
+    try { return new URL(url).hostname; } catch { return url; }
+  }
+}

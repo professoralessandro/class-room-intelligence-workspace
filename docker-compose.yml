@@ -1,19 +1,24 @@
 # ============================================================================
-# docker-compose.yml - Class Room Intelligence (API + SQL Server)
+# docker-compose.yml - Class Room Intelligence (API + SQL Server + Frontend)
 # ============================================================================
 # Sobe o minimo para o projeto funcionar e ser testado:
 #   * sqlserver : banco novo, volume proprio (nao encosta no do balcao);
-#   * api       : o backend, esperando o banco ficar saudavel.
+#   * api       : o backend, esperando o banco ficar saudavel;
+#   * frontend  : Angular compilado, servido por nginx, que faz proxy de
+#                 /api e /storage-api (mesma origem -> sem CORS no navegador).
 #
 # Usar:
 #   Copy-Item .env.example .env    # e preencha MSSQL_SA_PASSWORD e JWT_KEY
 #   docker compose up -d --build
 #
-# API:  http://localhost:5099/swagger
-# Banco: localhost:14339 (sa)
+# Frontend: http://localhost:4210
+# API:      http://localhost:5109/swagger  (ou /swagger pelo frontend)
+# Banco:    localhost:14349 (sa)
 #
-# As portas sao DIFERENTES das do balcao-Intelligence (5165/14333) de proposito:
-# os dois projetos rodam na mesma maquina e um nao pode derrubar o outro.
+# PORTAS: 4210/5109/14349 (e 8090 interno da API) foram escolhidas porque
+# 4200/8080 ja estao ocupadas por outros apps na maquina. As do
+# balcao-Intelligence (4201/5165/14333) tambem sao distintas de proposito: os
+# projetos rodam na mesma maquina e um nao pode derrubar o outro.
 #
 # A Storage API e o WhatsApp/Evolution NAO sobem aqui: sao servicos ja
 # existentes, consumidos por URL. Ver docs/features/FEATURE-class-room-intelligence.md.
@@ -31,11 +36,15 @@ services:
       # subir o banco com uma senha de exemplo que "parece funcionar".
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?defina MSSQL_SA_PASSWORD no .env}
     ports:
-      - "127.0.0.1:${SQLSERVER_PORT:-14339}:1433"
+      - "127.0.0.1:${SQLSERVER_PORT:-14349}:1433"
     volumes:
       - class-room-sqlserver-data:/var/opt/mssql
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" -b >/dev/null || exit 1"]
+      test:
+        [
+          "CMD-SHELL",
+          '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -C -Q "SELECT 1" -b >/dev/null || exit 1',
+        ]
       interval: 10s
       timeout: 5s
       retries: 20
@@ -48,7 +57,7 @@ services:
       dockerfile: Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
-      ASPNETCORE_URLS: http://+:8080
+      ASPNETCORE_URLS: http://+:8090
       # Host = nome do servico na rede do Compose.
       ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=ClassRoomIntelligence;User Id=sa;Password=${MSSQL_SA_PASSWORD:?defina MSSQL_SA_PASSWORD no .env};Encrypt=True;TrustServerCertificate=True;"
       Jwt__Key: ${JWT_KEY:?defina JWT_KEY no .env}
@@ -56,11 +65,47 @@ services:
       Jwt__Audience: ClassRoomIntelligence.Frontend
       BootstrapAdmin__Email: ${BOOTSTRAP_ADMIN_EMAIL:-admin@classroom.local}
       BootstrapAdmin__Password: ${BOOTSTRAP_ADMIN_PASSWORD:?defina BOOTSTRAP_ADMIN_PASSWORD no .env}
+      # O navegador fala com o nginx do frontend, nao com a API direto. A origem
+      # do fetch continua sendo http://localhost:4210 -- por isso ela precisa
+      # estar liberada aqui, senao um fetch direto (Swagger UI, teste manual)
+      # levaria CORS. Em Development o Program.cs tambem libera 4210/4310.
+      Cors__AllowedOrigins__0: http://localhost:${FRONTEND_PORT:-4210}
     ports:
-      - "127.0.0.1:${API_PORT:-5099}:8080"
+      - "127.0.0.1:${API_PORT:-5109}:8090"
     depends_on:
       sqlserver:
         condition: service_healthy
+    restart: unless-stopped
+
+  # --------------------------------------------------------------------------
+  # FRONTEND (Angular compilado, servido por nginx)
+  # --------------------------------------------------------------------------
+  # O contexto e a RAIZ do workspace porque o Dockerfile.frontend mora la; o
+  # .dockerignore da raiz mantem node_modules/dist/.env fora do contexto.
+  #
+  # `depends_on: api` so ordena o start: o nginx nao precisa da API no ar para
+  # subir, ele resolve o nome "api" a cada requisicao.
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-4210}:80"
+    depends_on:
+      - api
+    healthcheck:
+      # wget do busybox (ja vem no alpine): prova que o nginx responde, nao so
+      # que o processo existe.
+      #
+      # 127.0.0.1 e nao "localhost": dentro do container alpine o "localhost"
+      # resolve primeiro para IPv6 (::1) e o nginx escuta so em IPv4 -- o wget
+      # levava "Connection refused" e o servico ficava unhealthy com o site no
+      # ar. O IP literal remove a ambiguidade.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/index.html || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: unless-stopped
 
 volumes:

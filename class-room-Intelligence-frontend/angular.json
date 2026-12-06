@@ -27,13 +27,13 @@
             "styles": [
               "src/styles.css"
             ],
-            "server": "src/main.server.ts",
-            "outputMode": "server",
+            // SEM SSR: a aplicacao e autenticada (JWT no localStorage) e nao tem
+            // SEO a ganhar. O server-side renderizaria o shell sem o usuario,
+            // adiciona um processo Node ao deploy e complica o proxy das APIs
+            // (/api e /storage-api) no dev server.
+            "outputMode": "static",
             "security": {
               "allowedHosts": []
-            },
-            "ssr": {
-              "entry": "src/server.ts"
             }
           },
           "configurations": {

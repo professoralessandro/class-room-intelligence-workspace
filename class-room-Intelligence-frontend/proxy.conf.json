@@ -1,0 +1,15 @@
+{
+  "/api": {
+    "target": "http://localhost:5109",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/storage-api": {
+    "target": "http://localhost:5041",
+    "secure": false,
+    "changeOrigin": true,
+    "pathRewrite": {
+      "^/storage-api": ""
+    }
+  }
+}

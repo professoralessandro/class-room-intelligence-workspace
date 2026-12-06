@@ -1,0 +1,36 @@
+# ============================================================================
+# .dockerignore - raiz do workspace
+# ============================================================================
+# O contexto do frontend e a raiz (o Dockerfile.frontend mora aqui). Sem este
+# arquivo o `COPY` levaria node_modules, dist, bin/obj e o .env para dentro do
+# builder: build lento, cache do npm invalidado a cada mudanca e -- pior --
+# segredo indo para uma camada de imagem.
+# ============================================================================
+
+.git
+**/.git
+
+# Dependencias e artefatos de build
+**/node_modules
+**/dist
+**/.angular
+**/bin
+**/obj
+**/.vs
+**/TestResults
+**/*.tsbuildinfo
+
+# Logs locais (serve.log da dev server, etc.)
+*.log
+**/*.log
+
+# Segredos: nunca entram na imagem
+.env
+**/.env
+.env.*
+!*.env.example
+appsettings.Development.json
+appsettings.*.Local.json
+
+# Arquivos de usuario do Visual Studio
+**/*.user

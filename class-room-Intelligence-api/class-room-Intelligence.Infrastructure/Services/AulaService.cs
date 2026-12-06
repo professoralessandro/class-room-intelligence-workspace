@@ -52,6 +52,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
         public async Task<AulaDto> CriarAsync(AulaRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
         {
+            Escopo.GarantirGestor(escopo);
             await Escopo.GarantirClasseAsync(_db, dto.ClasseId, escopo, ct);
 
             var data = dto.DataAula.Date;
@@ -95,6 +96,8 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
         public async Task<AulaDto> AtualizarAsync(int id, AulaRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
         {
+            Escopo.GarantirGestor(escopo);
+
             var aula = await _db.Aulas
                 .Include(a => a.Materiais)
                 .FirstOrDefaultAsync(a => a.Id == id && a.Ativo, ct)
@@ -134,6 +137,8 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
         public async Task DesativarAsync(int id, EscopoUsuario escopo, CancellationToken ct = default)
         {
+            Escopo.GarantirGestor(escopo);
+
             var aula = await _db.Aulas.FirstOrDefaultAsync(a => a.Id == id && a.Ativo, ct)
                 ?? throw new KeyNotFoundException($"Aula {id} nao encontrada.");
 
