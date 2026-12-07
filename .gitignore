@@ -5,6 +5,8 @@
 .vs/
 bin/
 obj/
+TestResults/
+*.trx
 *.user
 *.suo
 *.sln.docstates

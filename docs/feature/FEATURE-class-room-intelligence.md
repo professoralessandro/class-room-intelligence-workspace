@@ -1,6 +1,6 @@
 # Feature — Class Room Intelligence (plataforma educacional) — `CRI-001`
 
-**História de origem:** `docs/user-stories/CRI-001-plataforma-educacional.md` (a criar)
+**História de origem:** [`docs/user-stories/CRI-001-plataforma-educacional.md`](../user-stories/CRI-001-plataforma-educacional.md)
 **Papel desta análise:** Arquiteto de Software / Analista Full Stack — domínio, RBAC, API, frontend e testes.
 **Stack:** ASP.NET Core 8 + EF Core/SQL Server (`ESCOLA`) · Angular 22 (standalone, signals) ·
 `ILogService` · Storage API existente · Evolution API + RabbitMQ (WhatsApp).
@@ -214,6 +214,8 @@ Corpo de criação:
 - [x] Conversa inicia pela fila existente, só com aluno do professor.
 - [x] `dotnet build`, `dotnet test` e `ng build` verdes.
 - [x] Validação no navegador com evidência registrada em 8.1.
+- [x] CI no GitHub Actions (`backend`: build + test com SQL Server de serviço;
+  `frontend`: `npm ci` + `ng build`) em `.github/workflows/ci.yml`.
 
 ---
 
@@ -226,7 +228,7 @@ Execução em 2026-12-07 contra o `docker-compose` local
 
 | Verificação | Resultado |
 | --- | --- |
-| `dotnet build class-room-Intelligence-api.slnx` | 0 erros (só `NU1902/NU1903` de `System.Security.Cryptography.Pkcs 9.0.4`) |
+| `dotnet build class-room-Intelligence-api.slnx` | **0 warnings / 0 errors** (NU1902/NU1903 resolvidos — ver §8.1) |
 | `dotnet test class-room-Intelligence.Tests` (SQL Server real, 31 casos) | 31 passaram |
 | `scripts/test-api.ps1` (fluxo feliz) | 15/15 |
 | `scripts/test-permissoes.ps1` (matriz de roles) | 20/20, incluindo RN03 e RN04 |
@@ -262,10 +264,11 @@ permissões e auditoria já estavam corretas.
 - O `slnx` só listava API + Application; agora inclui Domain, Infrastructure e
   `class-room-Intelligence.Tests`. O antigo scaffold vazio
   `class-room-Intelligence.Test` (sem nenhum teste, referência a projeto
-  inexistente) continua no repositório por ser rastreado — remover à mão.
-- `System.Security.Cryptography.Pkcs 9.0.4` vem transitivamente de
-  `Microsoft.Identity.Client`/`Azure.Identity`; sem uso direto no código. Manter
-  até a próxima atualização do EF/SqlClient da cadeia (fix de segurança).
+  inexistente) foi **removido** (`git rm`) — resta um único projeto de testes.
+- `System.Security.Cryptography.Pkcs` vinha transitivamente (9.0.4) de
+  `Microsoft.Data.SqlClient 6.1.1` → `Azure.Identity`, sem uso direto no código.
+  Fixado explicitamente em **10.0.15** na Infrastructure: `dotnet build` passou
+  a **0 warnings / 0 errors** (sem `NU1902/NU1903`) e os 31 testes continuam verdes.
 
 ---
 
