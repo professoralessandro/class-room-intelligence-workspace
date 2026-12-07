@@ -1,0 +1,117 @@
+# ============================================================================
+# CI - Class Room Intelligence
+# ============================================================================
+# Dois jobs independentes: se o frontend quebrar, o resultado do backend ainda
+# fica visivel (e vice-versa). Nada aqui depende de segredo do .env: os valores
+# abaixo sao de CI, descartaveis, e so existem dentro do runner.
+#
+#   backend  : dotnet build (slnx) + dotnet test contra um SQL Server de servico
+#   frontend : npm ci + ng build
+#
+# Os testes de integracao criam o proprio banco (ClassRoomIntelligence_Tests) e
+# os schemas no InitializeAsync, entao o job so precisa de um SQL Server no ar.
+# ============================================================================
+
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+# Cancela execucoes antigas do mesmo ref quando um novo push chega.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (.NET build + test)
+    runs-on: ubuntu-latest
+
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_PID: Developer
+          # Senha so de CI (o runner e efemero). Atende a politica do SQL Server.
+          MSSQL_SA_PASSWORD: "Ci-Only-Passw0rd-2026!"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Ci-Only-Passw0rd-2026!' -C -Q 'SELECT 1' -b"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+          --health-start-period 30s
+
+    env:
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+      # O fixture usa esta connection string quando CLASSROOM_TEST_DB esta setada.
+      # 127.0.0.1 e nao localhost: o service container publica so em IPv4.
+      CLASSROOM_TEST_DB: "Server=127.0.0.1,1433;Database=ClassRoomIntelligence_Tests;User Id=sa;Password=Ci-Only-Passw0rd-2026!;Encrypt=True;TrustServerCertificate=True;Connect Timeout=30;"
+
+    defaults:
+      run:
+        working-directory: class-room-Intelligence-api
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore class-room-Intelligence-api.slnx
+
+      # --no-restore reaproveita o restore acima. Build limpo: NU1902/NU1903 ja
+      # foram resolvidos (Pkcs fixado em 10.0.15), entao tratamos warning como
+      # falha apenas no build de Release nao e o caso aqui -- o objetivo e pegar
+      # erro de compilacao cedo, nao reconfigurar o projeto.
+      - name: Build
+        run: dotnet build class-room-Intelligence-api.slnx --no-restore -c Release
+
+      - name: Test
+        run: >-
+          dotnet test class-room-Intelligence.Tests/class-room-Intelligence.Tests.csproj
+          --no-build -c Release --logger "trx;LogFileName=result.trx" --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-results
+          path: class-room-Intelligence-api/TestResults/*.trx
+          if-no-files-found: ignore
+
+  frontend:
+    name: Frontend (npm ci + ng build)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: class-room-Intelligence-frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: class-room-Intelligence-frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
