@@ -36,6 +36,17 @@ builder.Services.AddScoped<IClasseService, ClasseService>();
 builder.Services.AddScoped<IAulaService, AulaService>();
 builder.Services.AddScoped<IComentarioService, ComentarioService>();
 builder.Services.AddScoped<IAlunoService, AlunoService>();
+builder.Services.AddScoped<IConversaService, ConversaService>();
+builder.Services.AddScoped<IAuditoriaService, AuditoriaService>();
+
+// ============================================================================
+// WHATSAPP (RN08) - outbox + dispatcher em background
+// ============================================================================
+// Enabled=false por padrao: sem a Evolution configurada o loop nao roda e as
+// mensagens ficam PENDENTES na tabela (nao se perdem, nao derrubam a API).
+var whatsapp = config.GetSection("WhatsApp").Get<WhatsAppOptions>() ?? new WhatsAppOptions();
+builder.Services.AddSingleton(whatsapp);
+builder.Services.AddHostedService<WhatsAppDispatcher>();
 
 // ============================================================================
 // JWT
@@ -132,11 +143,20 @@ var app = builder.Build();
 // UnauthorizedAccess->403, InvalidOperation->409, Argument->400.
 app.UseMiddleware<ExceptionMappingMiddleware>();
 
+// RN09: audita toda ESCRITA (POST/PUT/PATCH/DELETE) depois da resposta, com o
+// status REAL.
+//
+// A ordem importa: UseAuthentication() vem ANTES para que ctx.User ja tenha as
+// claims (quem escreveu) quando o middleware gravar. UseCors/UseAuthorization
+// vem DEPOIS, entao uma escrita barrada por perfil (403) tambem entra na trilha
+// -- tentativa negada e justamente o que se quer enxergar.
+app.UseAuthentication();
+app.UseMiddleware<AuditoriaMiddleware>();
+
 app.UseSwagger();
 app.UseSwaggerUI();
 
 if (origens.Length > 0) app.UseCors("Frontend");
-app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 

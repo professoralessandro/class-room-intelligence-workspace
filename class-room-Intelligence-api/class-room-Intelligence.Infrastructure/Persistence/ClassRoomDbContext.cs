@@ -31,6 +31,12 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
         public DbSet<AulaAluno> AulaAlunos => Set<AulaAluno>();
         public DbSet<AlunoComentario> AlunoComentarios => Set<AlunoComentario>();
 
+        /// <summary>Trilha de auditoria das escritas (RN09).</summary>
+        public DbSet<LogAuditoria> LogsAuditoria => Set<LogAuditoria>();
+
+        /// <summary>Fila de saida do WhatsApp (RN08).</summary>
+        public DbSet<MensagemWhatsApp> WhatsAppMensagens => Set<MensagemWhatsApp>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -121,6 +127,27 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
             {
                 e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
                 e.HasIndex(x => new { x.AlunoId, x.Visibilidade });
+            });
+
+            // -------------------------------------------------------------
+            // WHATSAPP (RN08)
+            // -------------------------------------------------------------
+            modelBuilder.Entity<MensagemWhatsApp>(e =>
+            {
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                // O dispatcher busca exatamente isto: pendentes, mais antigas primeiro.
+                e.HasIndex(x => new { x.Situacao, x.CreatedAt });
+            });
+
+            // -------------------------------------------------------------
+            // AUDITORIA (RN09)
+            // -------------------------------------------------------------
+            modelBuilder.Entity<LogAuditoria>(e =>
+            {
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                // A consulta da tela de auditoria e sempre "os ultimos".
+                e.HasIndex(x => x.CreatedAt);
+                e.HasIndex(x => new { x.UsuarioId, x.CreatedAt });
             });
         }
     }

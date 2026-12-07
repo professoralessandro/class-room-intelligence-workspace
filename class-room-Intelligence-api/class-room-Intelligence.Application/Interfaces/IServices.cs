@@ -62,4 +62,23 @@ namespace ClassRoomIntelligence.Application.Interfaces
         Task<IReadOnlyList<ComentarioAlunoDto>> ListarComentariosAsync(int alunoId, EscopoUsuario escopo, CancellationToken ct = default);
         Task<ComentarioAlunoDto> ComentarAsync(int alunoId, ComentarioRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
     }
+
+    /// <summary>
+    /// Inicio de conversa por WhatsApp (RN08). A mensagem vai para a outbox
+    /// (<c>MensagemWhatsApp</c>); o envio e do dispatcher em background.
+    /// </summary>
+    public interface IConversaService
+    {
+        Task<ConversaResponseDto> IniciarAsync(int alunoId, ConversaRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+    }
+
+    /// <summary>
+    /// Consulta da trilha de auditoria (RN09). Somente leitura; a GRAVACAO e
+    /// feita pelo <c>AuditoriaMiddleware</c>, no pipeline.
+    /// </summary>
+    public interface IAuditoriaService
+    {
+        Task<IReadOnlyList<AuditoriaDto>> ListarAsync(
+            string? recurso, int? usuarioId, DateTime? de, DateTime? ate, int limite, EscopoUsuario escopo, CancellationToken ct = default);
+    }
 }

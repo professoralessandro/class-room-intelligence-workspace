@@ -141,6 +141,16 @@ namespace ClassRoomIntelligence.Application.Dtos
         public bool ParaTurmaInteira { get; set; }
         public List<int> AlunosDestinatarios { get; set; } = new();
         public List<MaterialDto> Materiais { get; set; } = new();
+
+        /// <summary>
+        /// Comentarios VISIVEIS para quem pediu (secao 4.2 do FEATURE: o detalhe
+        /// traz "materiais e comentarios visiveis").
+        ///
+        /// A regra RN04 continua no servidor: para ALUNO a lista so contem
+        /// Publico. So e preenchida no GET /api/aulas/{id}; na listagem fica
+        /// vazia para nao carregar comentarios de N aulas sem necessidade.
+        /// </summary>
+        public List<ComentarioDto> Comentarios { get; set; } = new();
     }
 
     public sealed class EventoCalendarioDto
@@ -208,5 +218,51 @@ namespace ClassRoomIntelligence.Application.Dtos
         public int StatusCode { get; set; }
         public bool IsSuccess { get; set; }
         public object? JsonObject { get; set; }
+    }
+}
+
+namespace ClassRoomIntelligence.Application.Dtos
+{
+    // =========================================================================
+    // AUDITORIA (RN09)
+    // =========================================================================
+    /// <summary>Linha da trilha de auditoria, como o ADMIN a consulta.</summary>
+    public sealed class AuditoriaDto
+    {
+        public int Id { get; set; }
+        public DateTime? Data { get; set; }
+        public int? UsuarioId { get; set; }
+        public string? UsuarioEmail { get; set; }
+        public string Perfil { get; set; } = string.Empty;
+        public string Metodo { get; set; } = string.Empty;
+        public string Caminho { get; set; } = string.Empty;
+        public int StatusCode { get; set; }
+        public string? Recurso { get; set; }
+        public int? RecursoId { get; set; }
+        public string? Detalhe { get; set; }
+        public string? Ip { get; set; }
+    }
+
+    // =========================================================================
+    // CONVERSA (RN08) - inicio de chat por WhatsApp
+    // =========================================================================
+    public sealed class ConversaRequestDto
+    {
+        /// <summary>Mensagem inicial. Opcional: sem ela vai um texto padrao.</summary>
+        [MaxLength(1000)]
+        public string? Mensagem { get; set; }
+    }
+
+    public sealed class ConversaResponseDto
+    {
+        /// <summary>Id do item na outbox (fila de envio).</summary>
+        public int MensagemId { get; set; }
+        public int AlunoId { get; set; }
+        public string AlunoNome { get; set; } = string.Empty;
+        public string Telefone { get; set; } = string.Empty;
+        public string Mensagem { get; set; } = string.Empty;
+
+        /// <summary>PENDENTE | ENVIADA | FALHA. Sem dispatcher ativo, fica PENDENTE.</summary>
+        public string Situacao { get; set; } = "PENDENTE";
     }
 }

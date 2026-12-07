@@ -47,7 +47,32 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         public async Task<AulaDto> ObterAsync(int id, EscopoUsuario escopo, CancellationToken ct = default)
         {
             var dto = await Projetar(Visiveis(escopo).Where(a => a.Id == id)).FirstOrDefaultAsync(ct);
-            return dto ?? throw new KeyNotFoundException($"Aula {id} nao encontrada.");   // -> 404
+            if (dto is null) throw new KeyNotFoundException($"Aula {id} nao encontrada.");   // -> 404
+
+            // Secao 4.2 do FEATURE: o DETALHE traz os comentarios visiveis. A
+            // regra de visibilidade e a mesma do endpoint de comentarios (RN04),
+            // aplicada no servidor -- nunca no template. Fica fora do Projetar
+            // para nao custar nada na LISTAGEM (N aulas x comentarios).
+            dto.Comentarios = await CarregarComentariosAsync(id, escopo, ct);
+            return dto;
+        }
+
+        private async Task<List<ComentarioDto>> CarregarComentariosAsync(int aulaId, EscopoUsuario escopo, CancellationToken ct)
+        {
+            var q = _db.AulaComentarios.AsNoTracking().Where(c => c.AulaId == aulaId && c.Ativo);
+
+            // RN04: o filtro e do servidor. Aluno recebe so Publico.
+            if (!escopo.PodeLerPrivado)
+                q = q.Where(c => c.Visibilidade == VisibilidadeComentario.Publico);
+
+            return await q
+                .OrderBy(c => c.CreatedAt)
+                .Join(_db.Usuarios.AsNoTracking(), c => c.AutorId, u => u.Id, (c, u) => new ComentarioDto
+                {
+                    Id = c.Id, AutorId = c.AutorId, AutorNome = u.Nome,
+                    Texto = c.Texto, Visibilidade = c.Visibilidade, CreatedAt = c.CreatedAt
+                })
+                .ToListAsync(ct);
         }
 
         public async Task<AulaDto> CriarAsync(AulaRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)

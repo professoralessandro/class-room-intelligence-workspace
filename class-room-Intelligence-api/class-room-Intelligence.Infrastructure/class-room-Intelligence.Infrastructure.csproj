@@ -16,4 +16,14 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.0" />
   </ItemGroup>
 
+  <!--
+    O AuditoriaMiddleware e o WhatsAppDispatcher usam HttpContext, RequestDelegate
+    e BackgroundService. Sao tipos do ASP.NET Core compartilhado (nao vem em
+    pacote NuGet): o FrameworkReference e o jeito correto de trazer o assembly
+    sem transformar a camada num projeto Web.
+  -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
 </Project>

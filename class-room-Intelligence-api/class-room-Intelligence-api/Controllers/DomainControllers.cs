@@ -146,5 +146,13 @@ namespace ClassRoomIntelligence.Api.Controllers
         [HttpPost("{id:int}/comentarios")]
         public async Task<ActionResult<ComentarioAlunoDto>> Comentar(int id, [FromBody] ComentarioRequestDto dto, CancellationToken ct)
             => Ok(await _service.ComentarAsync(id, dto, Escopo, ct));
+
+        /// <summary>Inicia a conversa por WhatsApp (RN08). A mensagem vai para a
+        /// outbox e o envio e assincrono -- a resposta e 202, nao 200: o chat
+        /// ainda nao saiu, foi aceito.</summary>
+        [HttpPost("{id:int}/conversa")]
+        public async Task<ActionResult<ConversaResponseDto>> Conversa(
+            int id, [FromBody] ConversaRequestDto dto, [FromServices] IConversaService conversa, CancellationToken ct)
+            => Accepted(await conversa.IniciarAsync(id, dto, Escopo, ct));
     }
 }

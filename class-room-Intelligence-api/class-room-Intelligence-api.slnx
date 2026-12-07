@@ -1,4 +1,7 @@
 <Solution>
   <Project Path="class-room-Intelligence-api/class-room-Intelligence-api.csproj" />
   <Project Path="class-room-Intelligence.Application/class-room-Intelligence.Application.csproj" />
+  <Project Path="class-room-Intelligence.Domain/class-room-Intelligence.Domain.csproj" />
+  <Project Path="class-room-Intelligence.Infrastructure/class-room-Intelligence.Infrastructure.csproj" />
+  <Project Path="class-room-Intelligence.Tests/class-room-Intelligence.Tests.csproj" />
 </Solution>
