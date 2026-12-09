@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/auth.service';
+import { PerfilFotoService } from '../core/perfil-foto.service';
 
 /**
  * Shell da area logada: sidebar fixa + conteudo.
@@ -66,7 +67,11 @@ import { AuthService } from '../core/auth.service';
 
         <div class="rodape">
           <div class="perfil">
-            <span class="avatar" aria-hidden="true">{{ inicial() }}</span>
+            @if (perfilFoto.fotoUrl(); as foto) {
+              <img class="avatar-foto" [src]="foto" [alt]="'Foto de ' + auth.nome()" />
+            } @else {
+              <span class="avatar" aria-hidden="true">{{ inicial() }}</span>
+            }
             <div class="perfil-txt">
               <strong>{{ auth.nome() }}</strong>
               <small>{{ auth.rotuloPerfil() }}</small>
@@ -137,6 +142,10 @@ import { AuthService } from '../core/auth.service';
       width: 34px; height: 34px; border-radius: var(--r-full); display: grid; place-items: center;
       background: var(--accent-soft); color: #c2410c; font-weight: 700; font-size: .85rem;
     }
+    .avatar-foto {
+      width: 34px; height: 34px; border-radius: var(--r-full); object-fit: cover;
+      border: 1px solid var(--line); flex: 0 0 auto;
+    }
     .perfil-txt strong { display: block; font-size: .85rem; line-height: 1.2; }
     .perfil-txt small { color: var(--ink-3); font-size: .74rem; }
 
@@ -172,7 +181,10 @@ import { AuthService } from '../core/auth.service';
 })
 export class ShellComponent {
   readonly auth = inject(AuthService);
+  readonly perfilFoto = inject(PerfilFotoService);
   readonly menuAberto = signal(false);
+
+  constructor() { this.perfilFoto.carregar(); }
 
   readonly inicial = computed(() => (this.auth.nome() || '?').charAt(0).toUpperCase());
   readonly hoje = new Date().toLocaleDateString('pt-BR', {

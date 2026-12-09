@@ -6,6 +6,8 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { mensagemErro } from '../../core/auth.interceptor';
 import { Aula, Classe, Comentario, Guid, Material, ProgressoAula, Projeto, TipoMaterial, Visibilidade } from '../../core/models';
+import { rotuloStatus, statusDaAula } from '../../core/aula-status';
+import { PerfilFotoService } from '../../core/perfil-foto.service';
 import { StorageFilesService } from '../../core/storage-files.service';
 
 /**
@@ -33,6 +35,35 @@ import { StorageFilesService } from '../../core/storage-files.service';
 
       @if (erro()) { <div class="alert alert-erro" role="alert">{{ erro() }}</div> }
       @if (aviso()) { <div class="alert alert-ok" role="status">{{ aviso() }}</div> }
+
+      @if (auth.ehAluno()) {
+        <div class="card minha-foto">
+          @if (perfilFoto.fotoUrl(); as foto) {
+            <img class="avatar-foto" [src]="foto" [alt]="'Foto de ' + auth.nome()" />
+          } @else {
+            <span class="avatar-inicial">{{ auth.nome().charAt(0).toUpperCase() }}</span>
+          }
+          <div class="grow">
+            <strong class="small">Minha foto de perfil</strong>
+            <span class="muted small" style="display:block">
+              Professores veem esta foto na area de Alunos.
+            </span>
+            @if (erroFoto()) { <span class="erro-campo">{{ erroFoto() }}</span> }
+          </div>
+          <input class="input" type="file" accept="image/*" (change)="enviarMinhaFoto($event)"
+                 [disabled]="enviandoMinhaFoto()" aria-label="Foto de perfil" style="max-width:220px" />
+          @if (enviandoMinhaFoto()) { <span class="hint">Enviando...</span> }
+        </div>
+
+        @if (pendenciasDoAluno(); as pend) {
+          @if (pend.atrasadas > 0 || pend.pendentes > 0) {
+            <div class="alert" [class.alert-erro]="pend.atrasadas > 0" role="status">
+              {{ pend.atrasadas }} aula(s) em atraso e {{ pend.pendentes }} pendente(s).
+              Conclua a aula para registrar seu progresso.
+            </div>
+          }
+        }
+      }
 
       <div class="filtros card">
         <div class="field" style="margin:0">
@@ -79,6 +110,13 @@ import { StorageFilesService } from '../../core/storage-files.service';
                   <span class="badge" [class.badge-brand]="a.paraTurmaInteira" [class.badge-accent]="!a.paraTurmaInteira">
                     {{ a.paraTurmaInteira ? 'Turma inteira' : 'Individual' }}
                   </span>
+                  @if (auth.ehAluno()) {
+                    <span class="badge" [class.badge-ok]="a.progresso?.concluida"
+                          [class.badge-danger]="emAtraso(a)"
+                          [class.badge-neutral]="!a.progresso?.concluida && !emAtraso(a)">
+                      {{ statusAluno(a) }}
+                    </span>
+                  }
                   <button class="btn btn-ghost btn-sm" type="button" (click)="abrirAula(a)">
                     {{ aulaAberta()?.id === a.id ? 'Fechar' : 'Abrir' }}
                   </button>
@@ -343,6 +381,12 @@ import { StorageFilesService } from '../../core/storage-files.service';
   `,
   styles: [`
     .filtros { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; }
+    .minha-foto { display: flex; align-items: center; gap: .9rem; padding: .85rem 1rem; }
+    .avatar-foto { width: 46px; height: 46px; border-radius: var(--r-full); object-fit: cover; border: 1px solid var(--line); flex: 0 0 auto; }
+    .avatar-inicial {
+      width: 46px; height: 46px; border-radius: var(--r-full); display: grid; place-items: center;
+      background: var(--brand-soft); color: var(--brand); font-weight: 800; flex: 0 0 auto;
+    }
     .data {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       width: 48px; height: 48px; border-radius: var(--r-md); background: var(--brand-soft); color: var(--brand);
@@ -410,6 +454,7 @@ import { StorageFilesService } from '../../core/storage-files.service';
       .pdf { height: 360px; }
       .material { flex-wrap: wrap; }
       .filtros { grid-template-columns: 1fr; }
+      .minha-foto { flex-wrap: wrap; }
       /* Cabecalho do card de aula: data + titulo + acoes nao cabem em 390px.
          Empilha e deixa a linha de acoes quebrar em vez de estourar a pagina. */
       .aula > .between { flex-wrap: wrap; align-items: flex-start; }
@@ -423,6 +468,7 @@ export class AulasComponent {
   private readonly fb = inject(FormBuilder);
   readonly auth = inject(AuthService);
   readonly storage = inject(StorageFilesService);
+  readonly perfilFoto = inject(PerfilFotoService);
 
   readonly aulas = signal<Aula[]>([]);
   readonly classes = signal<Classe[]>([]);
@@ -780,5 +826,60 @@ export class AulasComponent {
   estrelasCheias(media: number): string {
     const n = Math.round(media);
     return '\u2605'.repeat(n) + '\u2606'.repeat(Math.max(0, 5 - n));
+  }
+
+  // ---------------- Status da aula para o ALUNO (esta historia) ----------------
+
+  /**
+   * Concluida / Em atraso / Pendente vista PELO ALUNO. Cai para 'pendente'
+   * quando o backend ainda nao entregou o progresso (lista sem detalhe).
+   */
+  statusAluno(a: Aula): string {
+    return rotuloStatus(statusDaAula(a));
+  }
+
+  emAtraso(a: Aula): boolean {
+    return statusDaAula(a) === 'atraso';
+  }
+
+  /** Aulas que o aluno ainda precisa fechar (atrasadas + pendentes). */
+  readonly pendenciasDoAluno = computed(() => {
+    if (!this.auth.ehAluno()) return { atrasadas: 0, pendentes: 0 };
+    return {
+      atrasadas: this.aulas().filter((a) => statusDaAula(a) === 'atraso').length,
+      pendentes: this.aulas().filter((a) => statusDaAula(a) === 'pendente').length,
+    };
+  });
+
+  // ---------------- Minha foto de perfil ----------------
+
+  readonly enviandoMinhaFoto = signal(false);
+  readonly erroFoto = signal<string | null>(null);
+
+  /**
+   * O aluno define a propria foto (PLAY: GET/PUT /api/perfil). O binario vai
+   * para a Storage API; a API de dominio recebe so o fileId (RN07).
+   */
+  enviarMinhaFoto(ev: Event): void {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { this.erroFoto.set('Selecione um arquivo de imagem.'); input.value = ''; return; }
+    if (file.size > 5 * 1024 * 1024) { this.erroFoto.set('Imagem acima de 5 MB.'); input.value = ''; return; }
+
+    this.enviandoMinhaFoto.set(true);
+    this.erroFoto.set(null);
+    this.storage.uploadFile(file, file.name, 'Foto de perfil').subscribe({
+      next: (ref) => this.api.atualizarMeuPerfil({ nome: this.auth.nome(), fotoFileId: ref.id }).subscribe({
+        next: (p) => {
+          this.enviandoMinhaFoto.set(false);
+          this.perfilFoto.definir(p.fotoFileId);
+          this.aviso.set('Foto de perfil atualizada.');
+          input.value = '';
+        },
+        error: (e) => { this.enviandoMinhaFoto.set(false); this.erroFoto.set(mensagemErro(e)); input.value = ''; },
+      }),
+      error: (e) => { this.enviandoMinhaFoto.set(false); this.erroFoto.set(`Falha no upload: ${mensagemErro(e)}`); input.value = ''; },
+    });
   }
 }

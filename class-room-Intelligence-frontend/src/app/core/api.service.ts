@@ -12,6 +12,7 @@ import {
   ProgressoAula,
   EventoCalendario,
   Material,
+  MeuPerfil,
   Perfil,
   Projeto,
   UsuarioCriado,
@@ -126,5 +127,13 @@ export class ApiService {
   }
   atualizarUsuario(id: Guid, payload: UsuarioPayload) {
     return this.http.put<UsuarioCriado>(`${base}/usuarios/${id}`, payload);
+  }
+
+  // ---------------- Perfil do proprio usuario ----------------
+  obterMeuPerfil() {
+    return this.http.get<MeuPerfil>(`${base}/perfil`);
+  }
+  atualizarMeuPerfil(payload: { nome: string; fotoFileId?: string | null }) {
+    return this.http.put<MeuPerfil>(`${base}/perfil`, payload);
   }
 }

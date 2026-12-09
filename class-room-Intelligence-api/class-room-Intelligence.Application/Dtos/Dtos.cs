@@ -66,6 +66,9 @@ namespace ClassRoomIntelligence.Application.Dtos
         public string Email { get; set; } = string.Empty;
         public string? Telefone { get; set; }
         public string Situacao { get; set; } = string.Empty;
+
+        /// <summary>fileId da foto de perfil na Storage API (nulo = sem foto).</summary>
+        public string? FotoFileId { get; set; }
     }
 
     public sealed class MatriculaRequestDto
@@ -156,6 +159,9 @@ namespace ClassRoomIntelligence.Application.Dtos
         /// <summary>
         /// Progresso do ALUNO que pediu (RN11): concluiu? nota? Nulo para
         /// ADMIN/PROFESSOR (eles nao concluem/avaliam). Preenchido so no detalhe.
+        ///
+        /// Na ficha do aluno (area do professor) este campo e preenchido com o
+        /// progresso DAQUELE aluno, para o professor ver conclusao e atraso.
         /// </summary>
         public ProgressoAulaDto? Progresso { get; set; }
 
@@ -240,6 +246,10 @@ namespace ClassRoomIntelligence.Application.Dtos
         public string Nome { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public string? Telefone { get; set; }
+
+        /// <summary>fileId da foto de perfil na Storage API (nulo = sem foto).</summary>
+        public string? FotoFileId { get; set; }
+
         public List<ClasseDto> Classes { get; set; } = new();
         public List<AulaDto> Aulas { get; set; } = new();
         public List<ComentarioAlunoDto> Comentarios { get; set; } = new();
@@ -298,6 +308,29 @@ namespace ClassRoomIntelligence.Application.Dtos
         public string? FotoFileId { get; set; }
         public bool Ativo { get; set; }
         public List<UsuarioProjetoDto> Projetos { get; set; } = new();
+    }
+
+    // PERFIL (o proprio usuario)
+    // =========================================================================
+    /// <summary>Edicao do proprio perfil: apenas nome e foto (RN02 - o id vem do token).</summary>
+    public sealed class MeuPerfilRequestDto
+    {
+        [Required, MaxLength(150)]
+        public string Nome { get; set; } = string.Empty;
+
+        /// <summary>fileId da foto na Storage API; nulo remove a foto.</summary>
+        [MaxLength(100)]
+        public string? FotoFileId { get; set; }
+    }
+
+    public sealed class MeuPerfilDto
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string Perfil { get; set; } = string.Empty;
+        public string? Telefone { get; set; }
+        public string? FotoFileId { get; set; }
     }
 
     // =========================================================================

@@ -96,6 +96,16 @@ namespace ClassRoomIntelligence.Application.Interfaces
     }
 
     /// <summary>
+    /// O proprio usuario: le e edita o seu perfil (nome e foto). O id vem
+    /// SEMPRE do token (RN02) -- nao ha id no corpo nem na rota.
+    /// </summary>
+    public interface IPerfilService
+    {
+        Task<MeuPerfilDto> ObterAsync(EscopoUsuario escopo, CancellationToken ct = default);
+        Task<MeuPerfilDto> AtualizarAsync(MeuPerfilRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+    }
+
+    /// <summary>
     /// Consulta da trilha de auditoria (RN09). Somente leitura; a GRAVACAO e
     /// feita pelo <c>AuditoriaMiddleware</c>, no pipeline.
     /// </summary>

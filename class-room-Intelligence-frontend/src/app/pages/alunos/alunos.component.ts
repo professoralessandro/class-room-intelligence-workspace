@@ -2,7 +2,9 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { mensagemErro } from '../../core/auth.interceptor';
-import { AlunoDetalhe, AlunoResumo, ComentarioAluno, Guid, Visibilidade } from '../../core/models';
+import { Aula, AlunoDetalhe, AlunoResumo, ComentarioAluno, Guid, Visibilidade } from '../../core/models';
+import { rotuloStatus, statusDaAula, urlFoto } from '../../core/aula-status';
+import { StorageFilesService } from '../../core/storage-files.service';
 
 /**
  * Alunos.
@@ -10,6 +12,12 @@ import { AlunoDetalhe, AlunoResumo, ComentarioAluno, Guid, Visibilidade } from '
  * Area do professor: quem sao os alunos, em que turmas estao e o historico de
  * observacoes. O comentario privado e a regra sensivel (RN03/RN04) -- o
  * servidor filtra, aqui so exibimos o que veio.
+ *
+ * Experiencia do usuario (esta historia):
+ *  - a FOTO do aluno (subida pelo proprio aluno ou pelo ADMIN) e carregada no
+ *    card e na ficha, caindo para a inicial somente quando nao ha foto;
+ *  - em "Aulas visiveis" cada aula mostra CONCLUIDA, EM ATRASO ou PENDENTE, e
+ *    hoje/atrasada vêm primeiro na lista -- e o que o professor precisa ver.
  */
 @Component({
   selector: 'app-alunos',
@@ -58,7 +66,12 @@ import { AlunoDetalhe, AlunoResumo, ComentarioAluno, Guid, Visibilidade } from '
           @for (a of filtrados(); track a.id) {
             <article class="card card-hover aluno" (click)="abrir(a)">
               <div class="row">
-                <span class="avatar">{{ inicial(a.nome) }}</span>
+                @if (fotoDoAluno(a); as foto) {
+                  <img class="avatar-foto" [src]="foto" [alt]="'Foto de ' + a.nome" loading="lazy"
+                       (error)="fotoFalhou(a.fotoFileId)" />
+                } @else {
+                  <span class="avatar">{{ inicial(a.nome) }}</span>
+                }
                 <div class="grow">
                   <h3>{{ a.nome }}</h3>
                   <span class="muted small">{{ a.email }}</span>
@@ -79,7 +92,12 @@ import { AlunoDetalhe, AlunoResumo, ComentarioAluno, Guid, Visibilidade } from '
       <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="titulo-aluno">
         <div class="between">
           <div class="row">
-            <span class="avatar avatar-lg">{{ inicial(d.nome) }}</span>
+            @if (fotoDoAluno(d); as foto) {
+              <img class="avatar-foto avatar-lg" [src]="foto" [alt]="'Foto de ' + d.nome"
+                   (error)="fotoFalhou(d.fotoFileId)" />
+            } @else {
+              <span class="avatar avatar-lg">{{ inicial(d.nome) }}</span>
+            }
             <div>
               <h2 id="titulo-aluno">{{ d.nome }}</h2>
               <span class="muted small">{{ d.email }}</span>
@@ -103,15 +121,34 @@ import { AlunoDetalhe, AlunoResumo, ComentarioAluno, Guid, Visibilidade } from '
           </section>
 
           <section>
-            <h4>Aulas visiveis ({{ d.aulas.length }})</h4>
+            <div class="between">
+              <h4 style="margin:0">Aulas visiveis ({{ d.aulas.length }})</h4>
+              @if (resumoAulas(d.aulas); as r) {
+                <span class="muted small">
+                  {{ r.concluidas }} concluida(s) · {{ r.atrasadas }} em atraso
+                </span>
+              }
+            </div>
             @if (d.aulas.length === 0) {
               <p class="muted small">Nenhuma aula.</p>
             } @else {
               <ul class="mini-lista">
-                @for (a of d.aulas.slice(0, 6); track a.id) {
-                  <li>
-                    <span class="grow">{{ a.titulo }}</span>
-                    <span class="muted small">{{ dataCurta(a.dataAula) }}</span>
+                @for (a of aulasOrdenadas(d.aulas); track a.id) {
+                  <li [class.concluida]="status(a) === 'concluida'"
+                      [class.atraso]="status(a) === 'atraso'">
+                    <span class="status-dot" aria-hidden="true">{{ iconeStatus(a) }}</span>
+                    <div class="grow">
+                      <strong class="small">{{ a.titulo }}</strong>
+                      <span class="muted small aula-data">{{ dataCurta(a.dataAula) }}</span>
+                    </div>
+                    <span class="badge" [class.badge-ok]="status(a) === 'concluida'"
+                          [class.badge-danger]="status(a) === 'atraso'"
+                          [class.badge-neutral]="status(a) === 'pendente'">
+                      {{ rotulo(a) }}
+                    </span>
+                    @if (a.progresso?.nota) {
+                      <span class="nota small" [attr.aria-label]="a.progresso!.nota + ' estrelas'">{{ estrelas(a) }}</span>
+                    }
                   </li>
                 }
               </ul>
@@ -163,6 +200,10 @@ import { AlunoDetalhe, AlunoResumo, ComentarioAluno, Guid, Visibilidade } from '
       background: var(--brand-soft); color: var(--brand); font-weight: 800; flex: 0 0 auto;
     }
     .avatar-lg { width: 52px; height: 52px; font-size: 1.1rem; }
+    .avatar-foto {
+      width: 42px; height: 42px; border-radius: var(--r-full); object-fit: cover;
+      flex: 0 0 auto; border: 1px solid var(--line); background: var(--canvas);
+    }
 
     .overlay { position: fixed; inset: 0; background: rgba(15,23,42,.35); z-index: 40; }
     .drawer {
@@ -176,7 +217,16 @@ import { AlunoDetalhe, AlunoResumo, ComentarioAluno, Guid, Visibilidade } from '
     .secoes h4 { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); margin-bottom: .5rem; }
     .chips { display: flex; flex-wrap: wrap; gap: .4rem; }
     .mini-lista, .comentarios { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .4rem; }
-    .mini-lista li { display: flex; justify-content: space-between; gap: .5rem; padding: .5rem .65rem; background: var(--canvas); border-radius: var(--r-sm); font-size: .87rem; }
+    .mini-lista li {
+      display: flex; align-items: center; gap: .55rem; padding: .5rem .65rem;
+      background: var(--canvas); border-radius: var(--r-sm); font-size: .87rem;
+      border-left: 3px solid transparent;
+    }
+    .mini-lista li.concluida { border-left-color: var(--ok); background: var(--ok-soft); }
+    .mini-lista li.atraso { border-left-color: var(--danger); background: var(--danger-soft); }
+    .status-dot { font-size: .8rem; flex: 0 0 auto; }
+    .aula-data { display: block; }
+    .nota { color: #f59e0b; letter-spacing: .04em; flex: 0 0 auto; }
     .comentarios li { padding: .6rem .75rem; border-radius: var(--r-md); background: var(--canvas); }
     .comentarios li.privado { background: var(--danger-soft); border: 1px solid #fecaca; }
     .novo-comentario { display: flex; flex-direction: column; gap: .5rem; margin-top: .75rem; }
@@ -187,6 +237,7 @@ import { AlunoDetalhe, AlunoResumo, ComentarioAluno, Guid, Visibilidade } from '
 })
 export class AlunosComponent {
   private readonly api = inject(ApiService);
+  readonly storage = inject(StorageFilesService);
 
   readonly alunos = signal<AlunoResumo[]>([]);
   readonly classes = signal<{ id: Guid; nome: string }[]>([]);
@@ -280,5 +331,63 @@ export class AlunosComponent {
   inicial(nome: string): string { return (nome || '?').charAt(0).toUpperCase(); }
   dataCurta(iso: string): string {
     return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+  }
+
+  // ---------------- Foto do aluno ----------------
+
+  /**
+   * fileIds cuja imagem falhou ao carregar (Storage fora do ar, arquivo
+   * removido). Guardamos para nao insistir no mesmo 404 e cair na inicial --
+   * um circulo quebrado e pior que a letra do nome.
+   */
+  private readonly fotosComErro = signal<ReadonlySet<string>>(new Set());
+
+  /** URL publica da foto, ou null (a tela entao mostra a inicial). */
+  fotoDoAluno(a: AlunoResumo | AlunoDetalhe): string | null {
+    if (!a.fotoFileId || this.fotosComErro().has(a.fotoFileId)) return null;
+    return urlFoto(this.storage, a.fotoFileId);
+  }
+
+  fotoFalhou(fotoFileId?: string | null): void {
+    if (!fotoFileId) return;
+    this.fotosComErro.update((atual) => new Set(atual).add(fotoFileId));
+  }
+
+  // ---------------- Status das aulas (esta historia) ----------------
+
+  status(a: Aula) { return statusDaAula(a); }
+  rotulo(a: Aula): string { return rotuloStatus(this.status(a)); }
+
+  iconeStatus(a: Aula): string {
+    return this.status(a) === 'concluida' ? '●' : this.status(a) === 'atraso' ? '▲' : '○';
+  }
+
+  /** Estrelas da nota (1..5), quando o aluno avaliou. */
+  estrelas(a: Aula): string {
+    const nota = a.progresso?.nota ?? 0;
+    return '★'.repeat(nota) + '☆'.repeat(Math.max(0, 5 - nota));
+  }
+
+  /**
+   * Ordem de leitura do professor: EM ATRASO primeiro, depois as que ainda nao
+   * vencem, e as concluidas por ultimo. Dentro de cada grupo, a mais recente
+   * primeiro. Sem isso, concluidas e atrasadas se misturam por data e o sinal
+   * some.
+   */
+  aulasOrdenadas(aulas: Aula[]): Aula[] {
+    const peso = { atraso: 0, pendente: 1, concluida: 2 } as const;
+    return [...aulas].sort((a, b) => {
+      const d = peso[this.status(a)] - peso[this.status(b)];
+      return d !== 0 ? d : new Date(b.dataAula).getTime() - new Date(a.dataAula).getTime();
+    });
+  }
+
+  /** Contagem exibida ao lado do titulo da secao. */
+  resumoAulas(aulas: Aula[]): { concluidas: number; atrasadas: number; pendentes: number } {
+    return {
+      concluidas: aulas.filter((a) => this.status(a) === 'concluida').length,
+      atrasadas: aulas.filter((a) => this.status(a) === 'atraso').length,
+      pendentes: aulas.filter((a) => this.status(a) === 'pendente').length,
+    };
   }
 }

@@ -41,7 +41,42 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             if (de.HasValue) q = q.Where(a => a.DataAula >= de.Value.Date);
             if (ate.HasValue) q = q.Where(a => a.DataAula < ate.Value.Date.AddDays(1));
 
-            return await Projetar(q.OrderByDescending(a => a.DataAula)).ToListAsync(ct);
+            var aulas = await Projetar(q.OrderByDescending(a => a.DataAula)).ToListAsync(ct);
+            await PreencherProgressoDoSolicitanteAsync(aulas, escopo, ct);
+            return aulas;
+        }
+
+        /// <summary>
+        /// Preenche, em cada aula, o progresso do ALUNO que fez a requisicao.
+        ///
+        /// Sem isto a LISTAGEM nao sabia se o aluno ja concluiu: a tela mostrava
+        /// a aula concluida como "em atraso" ate o detalhe ser aberto. Continua
+        /// valendo RN11 (so o ALUNO tem progresso) e evita N+1: uma consulta
+        /// para todas as aulas da pagina.
+        /// </summary>
+        private async Task PreencherProgressoDoSolicitanteAsync(
+            IReadOnlyList<AulaDto> aulas, EscopoUsuario escopo, CancellationToken ct)
+        {
+            if (!escopo.EhAluno || !escopo.AlunoId.HasValue || aulas.Count == 0) return;
+
+            var alunoId = escopo.AlunoId.Value;
+            var ids = aulas.Select(a => a.Id).ToList();
+            var progressos = await _db.AulaProgressos.AsNoTracking()
+                .Where(p => p.AlunoId == alunoId && p.Ativo && ids.Contains(p.AulaId))
+                .Select(p => new { p.AulaId, p.Concluida, p.ConcluidaEm, p.Nota, p.AvaliadaEm })
+                .ToListAsync(ct);
+
+            foreach (var aula in aulas)
+            {
+                var p = progressos.FirstOrDefault(x => x.AulaId == aula.Id);
+                aula.Progresso = new ProgressoAulaDto
+                {
+                    Concluida = p?.Concluida ?? false,
+                    ConcluidaEm = p?.ConcluidaEm,
+                    Nota = p?.Nota,
+                    AvaliadaEm = p?.AvaliadaEm
+                };
+            }
         }
 
         public async Task<AulaDto> ObterAsync(Guid id, EscopoUsuario escopo, CancellationToken ct = default)
@@ -55,20 +90,10 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             // para nao custar nada na LISTAGEM (N aulas x comentarios).
             dto.Comentarios = await CarregarComentariosAsync(id, escopo, ct);
 
-            // RN11: o progresso e SO do aluno logado; para professor/ADMIN fica nulo.
-            if (escopo.EhAluno && escopo.AlunoId.HasValue)
-            {
-                var alunoId = escopo.AlunoId.Value;
-                var p = await _db.AulaProgressos.AsNoTracking()
-                    .FirstOrDefaultAsync(x => x.AulaId == id && x.AlunoId == alunoId && x.Ativo, ct);
-                dto.Progresso = new ProgressoAulaDto
-                {
-                    Concluida = p?.Concluida ?? false,
-                    ConcluidaEm = p?.ConcluidaEm,
-                    Nota = p?.Nota,
-                    AvaliadaEm = p?.AvaliadaEm
-                };
-            }
+            // RN11: o progresso e SO do aluno logado; para professor/ADMIN fica
+            // nulo. Mesmo helper da listagem, para os dois caminhos nunca
+            // divergirem no criterio de "concluida".
+            await PreencherProgressoDoSolicitanteAsync(new[] { dto }, escopo, ct);
 
             return dto;
         }

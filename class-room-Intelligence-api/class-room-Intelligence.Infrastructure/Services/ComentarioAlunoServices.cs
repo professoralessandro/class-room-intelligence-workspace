@@ -117,7 +117,8 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             return await matriculas
                 .Join(_db.Usuarios.AsNoTracking().Where(u => u.Ativo && u.Perfil == "ALUNO"), m => m.AlunoId, u => u.Id, (m, u) => new AlunoResumoDto
                 {
-                    Id = u.Id, Nome = u.Nome, Email = u.Email, Telefone = u.Telefone, Situacao = m.Situacao
+                    Id = u.Id, Nome = u.Nome, Email = u.Email, Telefone = u.Telefone,
+                    Situacao = m.Situacao, FotoFileId = u.FotoFileId
                 })
                 .Distinct()
                 .OrderBy(a => a.Nome)
@@ -152,11 +153,31 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 })
                 .ToListAsync(ct);
 
+            // Progresso do aluno DA FICHA (nao do usuario logado): e o que deixa
+            // a area do professor ver, por aula, se ele concluiu ou esta atrasado.
+            // Uma consulta so; o DTO de cada aula e casado em memoria.
+            var progressos = await _db.AulaProgressos.AsNoTracking()
+                .Where(p => p.AlunoId == alunoId && p.Ativo)
+                .Select(p => new { p.AulaId, p.Concluida, p.ConcluidaEm, p.Nota, p.AvaliadaEm })
+                .ToListAsync(ct);
+            foreach (var aula in aulas)
+            {
+                var p = progressos.FirstOrDefault(x => x.AulaId == aula.Id);
+                aula.Progresso = new ProgressoAulaDto
+                {
+                    Concluida = p?.Concluida ?? false,
+                    ConcluidaEm = p?.ConcluidaEm,
+                    Nota = p?.Nota,
+                    AvaliadaEm = p?.AvaliadaEm
+                };
+            }
+
             var comentarios = await ListarComentariosAsync(alunoId, escopo, ct);
 
             return new AlunoDetalheDto
             {
                 Id = aluno.Id, Nome = aluno.Nome, Email = aluno.Email, Telefone = aluno.Telefone,
+                FotoFileId = aluno.FotoFileId,
                 Classes = classesDoAluno, Aulas = aulas, Comentarios = comentarios.ToList()
             };
         }

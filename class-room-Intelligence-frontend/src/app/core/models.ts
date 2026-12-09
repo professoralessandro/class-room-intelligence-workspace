@@ -46,6 +46,8 @@ export interface AlunoResumo {
   email: string;
   telefone?: string | null;
   situacao: string;
+  /** fileId da foto de perfil na Storage API (nulo = sem foto). */
+  fotoFileId?: string | null;
 }
 
 export interface Material {
@@ -109,9 +111,20 @@ export interface AlunoDetalhe {
   nome: string;
   email: string;
   telefone?: string | null;
+  fotoFileId?: string | null;
   classes: Classe[];
   aulas: Aula[];
   comentarios: ComentarioAluno[];
+}
+
+/** Perfil do proprio usuario (GET/PUT /api/perfil). */
+export interface MeuPerfil {
+  id: Guid;
+  nome: string;
+  email: string;
+  perfil: Perfil;
+  telefone?: string | null;
+  fotoFileId?: string | null;
 }
 
 export interface UsuarioProjetoResumo {
