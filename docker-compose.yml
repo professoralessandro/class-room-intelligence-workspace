@@ -61,8 +61,13 @@ services:
       # Host = nome do servico na rede do Compose.
       ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=ClassRoomIntelligence;User Id=sa;Password=${MSSQL_SA_PASSWORD:?defina MSSQL_SA_PASSWORD no .env};Encrypt=True;TrustServerCertificate=True;"
       Jwt__Key: ${JWT_KEY:?defina JWT_KEY no .env}
-      Jwt__Issuer: ClassRoomIntelligence.Api
-      Jwt__Audience: ClassRoomIntelligence.Frontend
+      # Issuer/Audience IGUAIS aos da Storage API (chatbot-conversacional-storage):
+      # ela valida ambos (ValidateIssuer/ValidateAudience) e recusava o token
+      # deste projeto com 401 mesmo com a mesma JWT_KEY. Reaproveitar a
+      # combinacao do balcao-Intelligence (consumidor original da Storage) faz o
+      # mesmo token servir para a API do dominio E para o upload de arquivo.
+      Jwt__Issuer: ChatbotConversacional.Api
+      Jwt__Audience: ChatbotConversacional.Frontend
       BootstrapAdmin__Email: ${BOOTSTRAP_ADMIN_EMAIL:-admin@classroom.local}
       BootstrapAdmin__Password: ${BOOTSTRAP_ADMIN_PASSWORD:?defina BOOTSTRAP_ADMIN_PASSWORD no .env}
       # O navegador fala com o nginx do frontend, nao com a API direto. A origem

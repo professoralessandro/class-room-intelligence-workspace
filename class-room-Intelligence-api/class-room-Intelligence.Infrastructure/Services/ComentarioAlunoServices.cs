@@ -123,7 +123,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 .ToListAsync(ct);
         }
 
-        public async Task<AlunoDetalheDto> ObterAsync(int alunoId, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task<AlunoDetalheDto> ObterAsync(Guid alunoId, EscopoUsuario escopo, CancellationToken ct = default)
         {
             await Escopo.GarantirAlunoDoProfessorAsync(_db, alunoId, escopo, ct);
 
@@ -160,7 +160,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             };
         }
 
-        public async Task<IReadOnlyList<ComentarioAlunoDto>> ListarComentariosAsync(int alunoId, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task<IReadOnlyList<ComentarioAlunoDto>> ListarComentariosAsync(Guid alunoId, EscopoUsuario escopo, CancellationToken ct = default)
         {
             await Escopo.GarantirAlunoDoProfessorAsync(_db, alunoId, escopo, ct);
 
@@ -178,7 +178,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 .ToListAsync(ct);
         }
 
-        public async Task<ComentarioAlunoDto> ComentarAsync(int alunoId, ComentarioRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task<ComentarioAlunoDto> ComentarAsync(Guid alunoId, ComentarioRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
         {
             await Escopo.GarantirAlunoDoProfessorAsync(_db, alunoId, escopo, ct);
 

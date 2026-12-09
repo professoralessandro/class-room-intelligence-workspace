@@ -4,6 +4,7 @@ import { environment } from '../../environments/environment';
 import {
   AlunoDetalhe,
   AlunoResumo,
+  Guid,
   Aula,
   Classe,
   Comentario,
@@ -41,10 +42,10 @@ export class ApiService {
   listarAlunosDaClasse(classeId: number) {
     return this.http.get<AlunoResumo[]>(`${base}/classes/${classeId}/alunos`);
   }
-  matricular(classeId: number, alunoId: number) {
+  matricular(classeId: number, alunoId: Guid) {
     return this.http.post<void>(`${base}/classes/${classeId}/matriculas`, { alunoId });
   }
-  desmatricular(classeId: number, alunoId: number) {
+  desmatricular(classeId: number, alunoId: Guid) {
     return this.http.delete<void>(`${base}/classes/${classeId}/matriculas/${alunoId}`);
   }
 
@@ -64,7 +65,7 @@ export class ApiService {
     titulo: string;
     conteudo: string;
     dataAula: string;
-    alunosDestinatarios: number[];
+    alunosDestinatarios: Guid[];
     materiais: Material[];
   }) {
     return this.http.post<Aula>(`${base}/aulas`, payload);
@@ -91,13 +92,13 @@ export class ApiService {
     if (classeId) p = p.set('classeId', classeId);
     return this.http.get<AlunoResumo[]>(`${base}/alunos`, { params: p });
   }
-  obterAluno(id: number) {
+  obterAluno(id: Guid) {
     return this.http.get<AlunoDetalhe>(`${base}/alunos/${id}`);
   }
-  listarComentariosDoAluno(id: number) {
+  listarComentariosDoAluno(id: Guid) {
     return this.http.get<ComentarioAluno[]>(`${base}/alunos/${id}/comentarios`);
   }
-  comentarSobreAluno(id: number, texto: string, visibilidade: Visibilidade) {
+  comentarSobreAluno(id: Guid, texto: string, visibilidade: Visibilidade) {
     return this.http.post<ComentarioAluno>(`${base}/alunos/${id}/comentarios`, { texto, visibilidade });
   }
 

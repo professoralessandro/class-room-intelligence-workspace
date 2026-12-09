@@ -72,7 +72,8 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
                 db.LogsAuditoria.Add(new LogAuditoria
                 {
-                    UsuarioId = int.TryParse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null,
+                    // Quem escreveu e Usuario.Id (GUID); o RecursoId (rota) segue int.
+                    UsuarioId = Guid.TryParse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null,
                     UsuarioEmail = ctx.User.FindFirstValue(ClaimTypes.Email),
                     Perfil = string.IsNullOrWhiteSpace(perfil) ? "ANONIMO" : perfil,
                     Metodo = ctx.Request.Method.ToUpperInvariant(),

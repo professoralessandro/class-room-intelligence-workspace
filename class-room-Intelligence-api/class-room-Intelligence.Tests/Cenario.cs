@@ -96,10 +96,10 @@ namespace ClassRoomIntelligence.Tests
     /// </summary>
     public sealed class Cenario
     {
-        public required int ProfessorId { get; init; }
-        public required int OutroProfessorId { get; init; }
-        public required int AlunoId { get; init; }
-        public required int OutroAlunoId { get; init; }
+        public required Guid ProfessorId { get; init; }
+        public required Guid OutroProfessorId { get; init; }
+        public required Guid AlunoId { get; init; }
+        public required Guid OutroAlunoId { get; init; }
         public required int ProjetoId { get; init; }
         public required int ClasseId { get; init; }
         public required int OutraClasseId { get; init; }
@@ -109,7 +109,7 @@ namespace ClassRoomIntelligence.Tests
         public EscopoUsuario EscopoProfessor => new(ProfessorId, "PROFESSOR", ProfessorId, null);
         public EscopoUsuario EscopoOutroProfessor => new(OutroProfessorId, "PROFESSOR", OutroProfessorId, null);
         public EscopoUsuario EscopoAluno => new(AlunoId, "ALUNO", null, AlunoId);
-        public EscopoUsuario EscopoAdmin => new(999_999, "ADMIN", null, null);
+        public EscopoUsuario EscopoAdmin => new(Guid.NewGuid(), "ADMIN", null, null);
 
         public static async Task<Cenario> CriarAsync(ClassRoomDbContext db)
         {

@@ -60,8 +60,11 @@ if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32
         throw new InvalidOperationException("Jwt:Key deve ter ao menos 32 bytes.");
 }
 
-var jwtIssuer = config["Jwt:Issuer"] ?? "ClassRoomIntelligence.Api";
-var jwtAudience = config["Jwt:Audience"] ?? "ClassRoomIntelligence.Frontend";
+// Issuer/Audience da Storage API (chatbot-conversacional-storage), nao do nome
+// deste projeto: ela valida os dois e recusava o token daqui com 401 mesmo com
+// a mesma JWT_KEY. Mesmo token serve para a API do dominio e para o upload.
+var jwtIssuer = config["Jwt:Issuer"] ?? "ChatbotConversacional.Api";
+var jwtAudience = config["Jwt:Audience"] ?? "ChatbotConversacional.Frontend";
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

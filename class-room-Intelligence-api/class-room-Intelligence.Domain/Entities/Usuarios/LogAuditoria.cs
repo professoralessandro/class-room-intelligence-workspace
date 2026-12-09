@@ -22,8 +22,8 @@ namespace ClassRoomIntelligence.Domain.Entities.Usuarios
     [Table("LogAuditoria", Schema = "USUARIO")]
     public sealed class LogAuditoria : BaseEntity
     {
-        /// <summary>Quem executou. Nulo quando nao havia usuario (401/anonimo).</summary>
-        public int? UsuarioId { get; set; }
+        /// <summary>Quem executou (Usuario.Id GUID). Nulo quando anonimo (401).</summary>
+        public Guid? UsuarioId { get; set; }
 
         /// <summary>E-mail do autor no momento da acao (o nome pode mudar depois).</summary>
         [MaxLength(200)]

@@ -70,6 +70,35 @@ O nginx a alcança por `host.docker.internal:5041` e remove o prefixo
 Se a Storage não estiver rodando, o restante do sistema funciona: só o upload e
 a abertura de arquivos falham, com mensagem na tela.
 
+### JWT: um token serve para as duas APIs
+
+A Storage API valida `issuer` **e** `audience` do token. Por isso o compose deste
+projeto emite (`docker-compose.yml`) e valida os mesmos valores da Storage:
+
+| Campo | Valor |
+| ----- | ----- |
+| `Jwt__Issuer`   | `ChatbotConversacional.Api`      |
+| `Jwt__Audience` | `ChatbotConversacional.Frontend` |
+
+Se voltar a `ClassRoomIntelligence.*`, a API do domínio continua funcionando mas
+o upload para a Storage responde **401** (`IDX10214: Audience validation failed`)
+mesmo com a mesma `JWT_KEY`.
+
+### Postgres da Storage (`docker-compose.storage-db.yml`)
+
+A Storage API precisa de um Postgres para o catálogo de arquivos. Como o compose
+original dela não está mais em disco, a **fonte única** é o
+`docker-compose.storage-db.yml` deste workspace:
+
+```powershell
+docker compose -f docker-compose.storage-db.yml up -d
+```
+
+Ele sobe um `postgres:16-alpine` persistente (volume nomeado
+`chatbot-conversacional-docker_chatbot-postgres-data`), na rede
+`chatbot-conversacional-docker_default` com o alias `postgres` e como
+usuário/banco/senha que a Storage já espera — nenhuma config da Storage muda.
+
 ## Notas de manutenção
 
 - **Healthcheck do frontend usa `127.0.0.1`, não `localhost`.** No alpine o

@@ -3,7 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { mensagemErro } from '../../core/auth.interceptor';
-import { AlunoResumo, Classe, Projeto, UsuarioCriado } from '../../core/models';
+import { AlunoResumo, Classe, Guid, Projeto, UsuarioCriado } from '../../core/models';
 
 /**
  * Projetos.
@@ -132,7 +132,7 @@ import { AlunoResumo, Classe, Projeto, UsuarioCriado } from '../../core/models';
               @if (auth.podeGerenciar()) {
                 <form class="matricular" (submit)="matricular(c.id, $event)">
                   <select class="select grow" [value]="alunoParaMatricular()"
-                          (change)="alunoParaMatricular.set(valorNumero($event))" aria-label="Aluno">
+                          (change)="alunoParaMatricular.set(valorGuid($event))" aria-label="Aluno">
                     <option value="">Selecione um aluno...</option>
                     @for (u of alunosDisponiveis(); track u.id) {
                       <option [value]="u.id">{{ u.nome }} ({{ u.email }})</option>
@@ -276,7 +276,8 @@ export class ProjetosComponent {
   readonly drawerTurma = signal(false);
   readonly salvandoTurma = signal(false);
   readonly erroFormTurma = signal<string | null>(null);
-  readonly alunoParaMatricular = signal<number | null>(null);
+  // Aluno e PESSOA (id GUID); o <select> guarda o GUID como string.
+  readonly alunoParaMatricular = signal<Guid | null>(null);
 
   readonly form = this.fb.nonNullable.group({
     nome: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(150)]],
@@ -401,7 +402,7 @@ export class ProjetosComponent {
     });
   }
 
-  desmatricular(classeId: number, alunoId: number): void {
+  desmatricular(classeId: number, alunoId: Guid): void {
     this.processando.set(true);
     this.api.desmatricular(classeId, alunoId).subscribe({
       next: () => {
@@ -414,8 +415,8 @@ export class ProjetosComponent {
     });
   }
 
-  valorNumero(ev: Event): number | null {
+  valorGuid(ev: Event): Guid | null {
     const v = (ev.target as HTMLSelectElement).value;
-    return v ? Number(v) : null;
+    return v ? v : null;
   }
 }

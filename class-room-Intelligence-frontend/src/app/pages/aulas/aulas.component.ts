@@ -5,7 +5,7 @@ import { catchError, map } from 'rxjs/operators';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { mensagemErro } from '../../core/auth.interceptor';
-import { Aula, Classe, Comentario, Material, Projeto, TipoMaterial, Visibilidade } from '../../core/models';
+import { Aula, Classe, Comentario, Guid, Material, Projeto, TipoMaterial, Visibilidade } from '../../core/models';
 import { StorageFilesService } from '../../core/storage-files.service';
 
 /**
@@ -379,8 +379,9 @@ export class AulasComponent {
   readonly erroForm = signal<string | null>(null);
 
   readonly modoDestino = signal<'turma' | 'alunos'>('turma');
-  readonly alunosDaTurma = signal<{ id: number; nome: string }[]>([]);
-  readonly destinatarios = signal<number[]>([]);
+  // Aluno e uma PESSOA: id GUID. Turma/aula/projeto continuam com id number.
+  readonly alunosDaTurma = signal<{ id: Guid; nome: string }[]>([]);
+  readonly destinatarios = signal<Guid[]>([]);
 
   readonly tipoNovo = signal<TipoMaterial>('Youtube');
   readonly urlNova = signal('');
@@ -509,7 +510,7 @@ export class AulasComponent {
     });
   }
 
-  alternarDestinatario(id: number): void {
+  alternarDestinatario(id: Guid): void {
     this.destinatarios.update((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   }
 

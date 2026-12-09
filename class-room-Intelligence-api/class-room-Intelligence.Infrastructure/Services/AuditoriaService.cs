@@ -22,7 +22,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         public AuditoriaService(ClassRoomDbContext db) => _db = db;
 
         public async Task<IReadOnlyList<AuditoriaDto>> ListarAsync(
-            string? recurso, int? usuarioId, DateTime? de, DateTime? ate, int limite, EscopoUsuario escopo, CancellationToken ct = default)
+            string? recurso, Guid? usuarioId, DateTime? de, DateTime? ate, int limite, EscopoUsuario escopo, CancellationToken ct = default)
         {
             // A trilha e da escola inteira: so ADMIN. Um professor veria acoes
             // de outros professores (e os e-mails deles) sem precisar.

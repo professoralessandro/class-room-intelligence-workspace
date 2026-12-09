@@ -7,13 +7,17 @@ export type Perfil = 'ADMIN' | 'PROFESSOR' | 'ALUNO';
 export type TipoMaterial = 'Imagem' | 'Pdf' | 'Video' | 'Youtube' | 'Link';
 export type Visibilidade = 'Publico' | 'Privado';
 
+// Usuario.Id e GUID no backend -> chega como STRING no JSON (ex.: "6f3a...-...").
+// Os ids de RECURSO (projeto, classe, aula, matricula, material) continuam number.
+export type Guid = string;
+
 export interface LoginResponse {
   token: string;
   nome: string;
   perfil: Perfil;
-  usuarioId: number;
-  professorId: number | null;
-  alunoId: number | null;
+  usuarioId: Guid;
+  professorId: Guid | null;
+  alunoId: Guid | null;
 }
 
 export interface Projeto {
@@ -37,7 +41,7 @@ export interface Classe {
 }
 
 export interface AlunoResumo {
-  id: number;
+  id: Guid;
   nome: string;
   email: string;
   telefone?: string | null;
@@ -63,7 +67,7 @@ export interface Aula {
   dataAula: string;
   ativo: boolean;
   paraTurmaInteira: boolean;
-  alunosDestinatarios: number[];
+  alunosDestinatarios: Guid[];
   materiais: Material[];
 }
 
@@ -76,7 +80,7 @@ export interface EventoCalendario {
 
 export interface Comentario {
   id: number;
-  autorId: number;
+  autorId: Guid;
   autorNome: string;
   texto: string;
   visibilidade: Visibilidade;
@@ -84,11 +88,11 @@ export interface Comentario {
 }
 
 export interface ComentarioAluno extends Comentario {
-  alunoId: number;
+  alunoId: Guid;
 }
 
 export interface AlunoDetalhe {
-  id: number;
+  id: Guid;
   nome: string;
   email: string;
   telefone?: string | null;
@@ -98,7 +102,7 @@ export interface AlunoDetalhe {
 }
 
 export interface UsuarioCriado {
-  id: number;
+  id: Guid;
   nome: string;
   email: string;
   perfil: Perfil;

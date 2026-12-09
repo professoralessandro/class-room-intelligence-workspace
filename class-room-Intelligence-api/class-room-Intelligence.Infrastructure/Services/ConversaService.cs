@@ -29,7 +29,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         private readonly ClassRoomDbContext _db;
         public ConversaService(ClassRoomDbContext db) => _db = db;
 
-        public async Task<ConversaResponseDto> IniciarAsync(int alunoId, ConversaRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task<ConversaResponseDto> IniciarAsync(Guid alunoId, ConversaRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
         {
             Escopo.GarantirGestor(escopo);
             await Escopo.GarantirAlunoDoProfessorAsync(_db, alunoId, escopo, ct);

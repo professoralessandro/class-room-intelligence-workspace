@@ -23,8 +23,8 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         [MaxLength(1000)]
         public string? Descricao { get; set; }
 
-        /// <summary>Dono do projeto. Preenchido do claim, jamais do DTO.</summary>
-        public int ProfessorId { get; set; }
+        /// <summary>Dono do projeto (Usuario.Id GUID). Preenchido do claim, jamais do DTO.</summary>
+        public Guid ProfessorId { get; set; }
 
         public bool Ativo { get; set; } = true;
 

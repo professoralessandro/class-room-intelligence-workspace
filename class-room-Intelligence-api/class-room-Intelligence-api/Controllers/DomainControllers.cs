@@ -54,8 +54,8 @@ namespace ClassRoomIntelligence.Api.Controllers
             return NoContent();
         }
 
-        [HttpDelete("{id:int}/matriculas/{alunoId:int}")]
-        public async Task<IActionResult> Desmatricular(int id, int alunoId, CancellationToken ct)
+        [HttpDelete("{id:int}/matriculas/{alunoId:guid}")]
+        public async Task<IActionResult> Desmatricular(int id, Guid alunoId, CancellationToken ct)
         {
             await _service.DesmatricularAsync(id, alunoId, Escopo, ct);
             return NoContent();
@@ -135,24 +135,25 @@ namespace ClassRoomIntelligence.Api.Controllers
         public async Task<ActionResult<IReadOnlyList<AlunoResumoDto>>> Listar([FromQuery] int? classeId, CancellationToken ct)
             => Ok(await _service.ListarAsync(classeId, Escopo, ct));
 
-        [HttpGet("{id:int}")]
-        public async Task<ActionResult<AlunoDetalheDto>> Obter(int id, CancellationToken ct)
+        // O id do ALUNO e Usuario.Id (GUID): as rotas de pessoa usam {id:guid}.
+        [HttpGet("{id:guid}")]
+        public async Task<ActionResult<AlunoDetalheDto>> Obter(Guid id, CancellationToken ct)
             => Ok(await _service.ObterAsync(id, Escopo, ct));
 
-        [HttpGet("{id:int}/comentarios")]
-        public async Task<ActionResult<IReadOnlyList<ComentarioAlunoDto>>> Comentarios(int id, CancellationToken ct)
+        [HttpGet("{id:guid}/comentarios")]
+        public async Task<ActionResult<IReadOnlyList<ComentarioAlunoDto>>> Comentarios(Guid id, CancellationToken ct)
             => Ok(await _service.ListarComentariosAsync(id, Escopo, ct));
 
-        [HttpPost("{id:int}/comentarios")]
-        public async Task<ActionResult<ComentarioAlunoDto>> Comentar(int id, [FromBody] ComentarioRequestDto dto, CancellationToken ct)
+        [HttpPost("{id:guid}/comentarios")]
+        public async Task<ActionResult<ComentarioAlunoDto>> Comentar(Guid id, [FromBody] ComentarioRequestDto dto, CancellationToken ct)
             => Ok(await _service.ComentarAsync(id, dto, Escopo, ct));
 
         /// <summary>Inicia a conversa por WhatsApp (RN08). A mensagem vai para a
         /// outbox e o envio e assincrono -- a resposta e 202, nao 200: o chat
         /// ainda nao saiu, foi aceito.</summary>
-        [HttpPost("{id:int}/conversa")]
+        [HttpPost("{id:guid}/conversa")]
         public async Task<ActionResult<ConversaResponseDto>> Conversa(
-            int id, [FromBody] ConversaRequestDto dto, [FromServices] IConversaService conversa, CancellationToken ct)
+            Guid id, [FromBody] ConversaRequestDto dto, [FromServices] IConversaService conversa, CancellationToken ct)
             => Accepted(await conversa.IniciarAsync(id, dto, Escopo, ct));
     }
 }

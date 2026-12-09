@@ -69,7 +69,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         }
 
         /// <summary>Garante que o aluno tem matricula ativa em alguma classe do professor.</summary>
-        public static async Task GarantirAlunoDoProfessorAsync(ClassRoomDbContext db, int alunoId, EscopoUsuario e, CancellationToken ct)
+        public static async Task GarantirAlunoDoProfessorAsync(ClassRoomDbContext db, Guid alunoId, EscopoUsuario e, CancellationToken ct)
         {
             if (e.EhAdmin) return;
             if (!e.EhProfessor || !e.ProfessorId.HasValue)
@@ -208,7 +208,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 .ToListAsync(ct);
         }
 
-        public async Task MatricularAsync(int classeId, int alunoId, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task MatricularAsync(int classeId, Guid alunoId, EscopoUsuario escopo, CancellationToken ct = default)
         {
             Escopo.GarantirGestor(escopo);
             await Escopo.GarantirClasseAsync(_db, classeId, escopo, ct);
@@ -223,7 +223,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             await _db.SaveChangesAsync(ct);
         }
 
-        public async Task DesmatricularAsync(int classeId, int alunoId, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task DesmatricularAsync(int classeId, Guid alunoId, EscopoUsuario escopo, CancellationToken ct = default)
         {
             Escopo.GarantirGestor(escopo);
             await Escopo.GarantirClasseAsync(_db, classeId, escopo, ct);

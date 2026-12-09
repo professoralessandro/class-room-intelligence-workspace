@@ -29,7 +29,7 @@ namespace ClassRoomIntelligence.Api.Controllers
         [HttpGet]
         public async Task<ActionResult<IReadOnlyList<AuditoriaDto>>> Listar(
             [FromQuery] string? recurso,
-            [FromQuery] int? usuarioId,
+            [FromQuery] Guid? usuarioId,
             [FromQuery] DateTime? de,
             [FromQuery] DateTime? ate,
             [FromQuery] int limite = 100,

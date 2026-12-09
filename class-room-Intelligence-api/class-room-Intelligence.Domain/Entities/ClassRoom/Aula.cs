@@ -110,7 +110,7 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         public int AulaId { get; set; }
 
         [Required]
-        public int AutorId { get; set; }
+        public Guid AutorId { get; set; }
 
         [Required, MaxLength(2000)]
         public string Texto { get; set; } = string.Empty;
@@ -133,7 +133,7 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         public int AulaId { get; set; }
 
         [Required]
-        public int AlunoId { get; set; }
+        public Guid AlunoId { get; set; }
 
         public Aula? Aula { get; set; }
     }
@@ -146,10 +146,10 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
     public sealed class AlunoComentario : BaseEntity
     {
         [Required]
-        public int AlunoId { get; set; }
+        public Guid AlunoId { get; set; }
 
         [Required]
-        public int AutorId { get; set; }
+        public Guid AutorId { get; set; }
 
         [Required, MaxLength(2000)]
         public string Texto { get; set; } = string.Empty;

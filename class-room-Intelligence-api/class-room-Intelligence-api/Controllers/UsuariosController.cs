@@ -31,7 +31,8 @@ namespace ClassRoomIntelligence.Api.Controllers
 
     public sealed class UsuarioDto
     {
-        public int Id { get; set; }
+        /// <summary>Usuario.Id (GUID) -- o mesmo id que identifica o dono dos arquivos.</summary>
+        public Guid Id { get; set; }
         public string Nome { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public string Perfil { get; set; } = string.Empty;

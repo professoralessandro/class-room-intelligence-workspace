@@ -60,7 +60,8 @@ namespace ClassRoomIntelligence.Application.Dtos
 
     public sealed class AlunoResumoDto
     {
-        public int Id { get; set; }
+        /// <summary>Usuario.Id (GUID). Recurso/entidade continuam int.</summary>
+        public Guid Id { get; set; }
         public string Nome { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public string? Telefone { get; set; }
@@ -70,7 +71,7 @@ namespace ClassRoomIntelligence.Application.Dtos
     public sealed class MatriculaRequestDto
     {
         [Required]
-        public int AlunoId { get; set; }
+        public Guid AlunoId { get; set; }
     }
 
     // =========================================================================
@@ -123,8 +124,8 @@ namespace ClassRoomIntelligence.Application.Dtos
         [Required]
         public DateTime DataAula { get; set; }
 
-        /// <summary>Vazio = turma inteira (RN05).</summary>
-        public List<int> AlunosDestinatarios { get; set; } = new();
+        /// <summary>Vazio = turma inteira (RN05). Usuario.Id (GUID) de cada aluno.</summary>
+        public List<Guid> AlunosDestinatarios { get; set; } = new();
 
         public List<MaterialRequestDto> Materiais { get; set; } = new();
     }
@@ -139,7 +140,7 @@ namespace ClassRoomIntelligence.Application.Dtos
         public DateTime DataAula { get; set; }
         public bool Ativo { get; set; }
         public bool ParaTurmaInteira { get; set; }
-        public List<int> AlunosDestinatarios { get; set; } = new();
+        public List<Guid> AlunosDestinatarios { get; set; } = new();
         public List<MaterialDto> Materiais { get; set; } = new();
 
         /// <summary>
@@ -180,7 +181,7 @@ namespace ClassRoomIntelligence.Application.Dtos
     public sealed class ComentarioDto
     {
         public int Id { get; set; }
-        public int AutorId { get; set; }
+        public Guid AutorId { get; set; }
         public string AutorNome { get; set; } = string.Empty;
         public string Texto { get; set; } = string.Empty;
         public VisibilidadeComentario Visibilidade { get; set; }
@@ -190,8 +191,8 @@ namespace ClassRoomIntelligence.Application.Dtos
     public sealed class ComentarioAlunoDto
     {
         public int Id { get; set; }
-        public int AlunoId { get; set; }
-        public int AutorId { get; set; }
+        public Guid AlunoId { get; set; }
+        public Guid AutorId { get; set; }
         public string AutorNome { get; set; } = string.Empty;
         public string Texto { get; set; } = string.Empty;
         public VisibilidadeComentario Visibilidade { get; set; }
@@ -200,7 +201,7 @@ namespace ClassRoomIntelligence.Application.Dtos
 
     public sealed class AlunoDetalheDto
     {
-        public int Id { get; set; }
+        public Guid Id { get; set; }
         public string Nome { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public string? Telefone { get; set; }
@@ -231,7 +232,7 @@ namespace ClassRoomIntelligence.Application.Dtos
     {
         public int Id { get; set; }
         public DateTime? Data { get; set; }
-        public int? UsuarioId { get; set; }
+        public Guid? UsuarioId { get; set; }
         public string? UsuarioEmail { get; set; }
         public string Perfil { get; set; } = string.Empty;
         public string Metodo { get; set; } = string.Empty;
@@ -257,7 +258,7 @@ namespace ClassRoomIntelligence.Application.Dtos
     {
         /// <summary>Id do item na outbox (fila de envio).</summary>
         public int MensagemId { get; set; }
-        public int AlunoId { get; set; }
+        public Guid AlunoId { get; set; }
         public string AlunoNome { get; set; } = string.Empty;
         public string Telefone { get; set; } = string.Empty;
         public string Mensagem { get; set; } = string.Empty;

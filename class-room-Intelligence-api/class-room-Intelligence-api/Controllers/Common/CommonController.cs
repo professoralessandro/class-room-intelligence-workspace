@@ -30,14 +30,16 @@ namespace ClassRoomIntelligence.Api.Controllers.Common
         {
             get
             {
+                // Usuario.Id e GUID: parse GUID, nao int. Se o token nao trouxer o
+                // id (ex.: token antigo), Guid.Empty -> nao eh escopo valido.
                 var id = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
                 var perfil = User.FindFirstValue(ClaimTypes.Role) ?? "ALUNO";
 
-                int? Parse(string tipo) =>
-                    int.TryParse(User.FindFirstValue(tipo), out var v) ? v : null;
+                Guid? Parse(string tipo) =>
+                    Guid.TryParse(User.FindFirstValue(tipo), out var v) ? v : null;
 
                 return new EscopoUsuario(
-                    int.TryParse(id, out var usuarioId) ? usuarioId : 0,
+                    Guid.TryParse(id, out var usuarioId) ? usuarioId : Guid.Empty,
                     perfil,
                     Parse("professorId"),
                     Parse("alunoId"));

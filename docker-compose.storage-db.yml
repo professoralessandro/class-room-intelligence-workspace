@@ -1,0 +1,67 @@
+# ============================================================================
+# docker-compose.storage-db.yml - Postgres da Storage API (fonte UNICA)
+# ============================================================================
+# A Storage API (chatbot-conversacional-storage, porta 5041) depende de um
+# Postgres para o catálogo de arquivos. O container original dela
+# (chatbot-conversacional-docker-postgres-1) está fora do ar e o compose que o
+# definia (chatbot-conversacional-agent-workspace/docker-compose.docker-db.yml)
+# não existe mais em disco -- só o container "zumbi" com mounts quebrados.
+#
+# Este arquivo passa a ser a fonte única: um Postgres persistente, na MESMA
+# rede e com os MESMOS nome/usuário/senha/banco que a Storage API espera, de
+# modo que o ConnectionStringPostgre dela (Host=postgres;Database=chatbot_storage;
+# Username=chatbot) resolve sem nenhuma troca de config na Storage.
+#
+# Usar:
+#   docker compose -f docker-compose.storage-db.yml up -d
+#
+# Persistência: o volume NOMEADO abaixo mantém os dados entre recriações.
+# (O compose antigo também apontava para este mesmo volume, então nada foi
+# perdido -- é o mesmo banco que já estava em uso.)
+# ============================================================================
+
+name: chatbot-conversacional-docker
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      # Podem vir do ambiente/.env; os defaults são os do banco real da Storage.
+      POSTGRES_DB: ${STORAGE_DB_NAME:-chatbot_storage}
+      POSTGRES_USER: ${STORAGE_DB_USER:-chatbot}
+      POSTGRES_PASSWORD: ${STORAGE_DB_PASSWORD:-_aMDKRuVqKwjBBJsDRksNZB9Ri5S87cc}
+    ports:
+      # Igual ao compose original: 127.0.0.1:5433 -> 5432 (só local).
+      - "127.0.0.1:${STORAGE_DB_PORT:-5433}:5432"
+    volumes:
+      - storage-postgres-data:/var/lib/postgresql/data
+    networks:
+      default:
+        # A Storage API resolve o Postgres por este hostname (ConnectionStringPostgre).
+        aliases:
+          - postgres
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB} || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+networks:
+  # Rede do stack da Storage API: o container dela já está nela.
+  default:
+    name: chatbot-conversacional-docker_default
+    external: true
+
+volumes:
+  # Volume NOMEADO (gerenciado pelo Docker) = persistência de verdade.
+  # O volume antigo era anônimo ao projeto antigo mas com o nome abaixo, então
+  # reaproveita os mesmos dados já gravados.
+  storage-postgres-data:
+    name: chatbot-conversacional-docker_chatbot-postgres-data
+    external: true

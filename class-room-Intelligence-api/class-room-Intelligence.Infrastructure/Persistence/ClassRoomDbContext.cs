@@ -46,6 +46,7 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
             // -------------------------------------------------------------
             modelBuilder.Entity<Usuario>(e =>
             {
+                e.HasKey(x => x.Id);
                 e.HasIndex(x => x.Email).IsUnique();
                 e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
             });
@@ -67,6 +68,10 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
             {
                 e.HasIndex(x => new { x.ProjetoId, x.Nome }).IsUnique();
                 e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                e.HasOne(x => x.Projeto)
+                    .WithMany(x => x.Classes)
+                    .HasForeignKey(x => x.ProjetoId)
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
             modelBuilder.Entity<Matricula>(e =>
@@ -77,6 +82,11 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
                 e.HasOne(x => x.Classe)
                     .WithMany(x => x.Matriculas)
                     .HasForeignKey(x => x.ClasseId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                // Dono da matricula e gente: liga o AlunoId (GUID) a Usuario.Id.
+                e.HasOne<Usuario>()
+                    .WithMany()
+                    .HasForeignKey(x => x.AlunoId)
                     .OnDelete(DeleteBehavior.Restrict);
             });
 
@@ -111,6 +121,10 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
                     .HasForeignKey(x => x.AulaId)
                     .OnDelete(DeleteBehavior.Cascade);
                 e.HasIndex(x => new { x.AulaId, x.Visibilidade });
+                e.HasOne<Usuario>()
+                    .WithMany()
+                    .HasForeignKey(x => x.AutorId)
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
             modelBuilder.Entity<AulaAluno>(e =>
@@ -121,12 +135,24 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
                     .WithMany(x => x.Destinatarios)
                     .HasForeignKey(x => x.AulaId)
                     .OnDelete(DeleteBehavior.Cascade);
+                e.HasOne<Usuario>()
+                    .WithMany()
+                    .HasForeignKey(x => x.AlunoId)
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
             modelBuilder.Entity<AlunoComentario>(e =>
             {
                 e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
                 e.HasIndex(x => new { x.AlunoId, x.Visibilidade });
+                e.HasOne<Usuario>()
+                    .WithMany()
+                    .HasForeignKey(x => x.AlunoId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne<Usuario>()
+                    .WithMany()
+                    .HasForeignKey(x => x.AutorId)
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
             // -------------------------------------------------------------

@@ -24,9 +24,9 @@ namespace ClassRoomIntelligence.Api.Controllers
         public string Token { get; set; } = string.Empty;
         public string Nome { get; set; } = string.Empty;
         public string Perfil { get; set; } = string.Empty;
-        public int UsuarioId { get; set; }
-        public int? ProfessorId { get; set; }
-        public int? AlunoId { get; set; }
+        public Guid UsuarioId { get; set; }
+        public Guid? ProfessorId { get; set; }
+        public Guid? AlunoId { get; set; }
     }
 
     [Route("api/auth")]
@@ -80,15 +80,21 @@ namespace ClassRoomIntelligence.Api.Controllers
             });
         }
 
-        private string GerarToken(int id, string nome, string email, string perfil)
+        private string GerarToken(Guid id, string nome, string email, string perfil)
         {
             var key = _config["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key nao configurada.");
             if (Encoding.UTF8.GetByteCount(key) < 32)
                 throw new InvalidOperationException("Jwt:Key deve ter ao menos 32 bytes.");
 
+            // O Usuario.Id e GUID. O claim `PrimarySid` e o que a Storage API le
+            // para saber o DONO do arquivo (storagefiles.useraddedid): e assim que
+            // o mesmo id identifica o usuario aqui e os arquivos dele na Storage.
+            // NameIdentifier/sub continuam com o mesmo GUID, para o escopo local.
             var claims = new List<Claim>
             {
                 new(ClaimTypes.NameIdentifier, id.ToString()),
+                new(ClaimTypes.PrimarySid, id.ToString()),
+                new(JwtRegisteredClaimNames.Sub, id.ToString()),
                 new(ClaimTypes.Name, nome),
                 new(ClaimTypes.Email, email),
                 new(ClaimTypes.Role, perfil)
@@ -102,8 +108,8 @@ namespace ClassRoomIntelligence.Api.Controllers
                 new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)), SecurityAlgorithms.HmacSha256);
 
             var token = new JwtSecurityToken(
-                issuer: _config["Jwt:Issuer"] ?? "ClassRoomIntelligence.Api",
-                audience: _config["Jwt:Audience"] ?? "ClassRoomIntelligence.Frontend",
+                issuer: _config["Jwt:Issuer"] ?? "ChatbotConversacional.Api",
+                audience: _config["Jwt:Audience"] ?? "ChatbotConversacional.Frontend",
                 claims: claims,
                 expires: DateTime.UtcNow.AddHours(8),
                 signingCredentials: creds);

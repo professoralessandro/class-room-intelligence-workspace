@@ -27,7 +27,7 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
     public sealed class MensagemWhatsApp : BaseEntity
     {
         [Required]
-        public int AlunoId { get; set; }
+        public Guid AlunoId { get; set; }
 
         /// <summary>Destino em E.164 (ex.: 5511999998888).</summary>
         [Required, MaxLength(30)]
@@ -38,7 +38,7 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
 
         /// <summary>Quem iniciou a conversa (professor/ADMIN).</summary>
         [Required]
-        public int AutorId { get; set; }
+        public Guid AutorId { get; set; }
 
         /// <summary>PENDENTE | ENVIADA | FALHA.</summary>
         [Required, MaxLength(20)]

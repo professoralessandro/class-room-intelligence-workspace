@@ -44,7 +44,7 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         public int ClasseId { get; set; }
 
         [Required]
-        public int AlunoId { get; set; }
+        public Guid AlunoId { get; set; }
 
         public DateTime DataEntrada { get; set; } = DateTime.UtcNow;
 
