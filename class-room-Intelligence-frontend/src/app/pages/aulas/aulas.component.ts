@@ -5,7 +5,7 @@ import { catchError, map } from 'rxjs/operators';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { mensagemErro } from '../../core/auth.interceptor';
-import { Aula, Classe, Comentario, Guid, Material, Projeto, TipoMaterial, Visibilidade } from '../../core/models';
+import { Aula, Classe, Comentario, Guid, Material, ProgressoAula, Projeto, TipoMaterial, Visibilidade } from '../../core/models';
 import { StorageFilesService } from '../../core/storage-files.service';
 
 /**
@@ -97,22 +97,76 @@ import { StorageFilesService } from '../../core/storage-files.service';
                     <div class="materiais">
                       @for (m of a.materiais; track m.id) {
                         <div class="material">
-                          <span class="tipo">{{ icone(m.tipo) }}</span>
+                          @if (youtubeId(m); as yt) {
+                            <a class="preview yt" [href]="m.urlExterna!" target="_blank" rel="noopener"
+                               [style.background-image]="thumbnailYoutube(yt)" aria-label="Assistir no YouTube">
+                              <span class="play">▶</span>
+                            </a>
+                          } @else if (typeImagem(m)) {
+                            <a class="preview" [href]="storage.publicFileUrl(m.arquivoFileId!)" target="_blank" rel="noopener">
+                              <img [src]="storage.publicFileUrl(m.arquivoFileId!)" [alt]="m.titulo || 'Imagem'" loading="lazy" />
+                            </a>
+                          } @else {
+                            <span class="preview icone">{{ icone(m.tipo) }}</span>
+                          }
+
                           <div class="grow">
                             <strong class="small">{{ m.titulo || rotuloTipo(m.tipo) }}</strong>
                             <div class="muted small">{{ rotuloTipo(m.tipo) }}</div>
                           </div>
-                          @if (m.arquivoFileId) {
-                            <a class="btn btn-ghost btn-sm" [href]="storage.publicFileUrl(m.arquivoFileId)"
-                               target="_blank" rel="noopener">Abrir arquivo</a>
-                          } @else if (m.urlExterna) {
-                            <a class="btn btn-ghost btn-sm" [href]="m.urlExterna" target="_blank" rel="noopener">Abrir link</a>
-                          }
+
+                          <div class="row acoes-material">
+                            @if (m.arquivoFileId) {
+                              <a class="btn btn-ghost btn-sm" [href]="storage.publicFileUrl(m.arquivoFileId)"
+                                 target="_blank" rel="noopener">Abrir</a>
+                              <a class="btn btn-ghost btn-sm" [href]="storage.publicFileUrl(m.arquivoFileId)"
+                                 [download]="m.titulo || 'material'" rel="noopener">Baixar</a>
+                            } @else if (m.urlExterna) {
+                              <a class="btn btn-ghost btn-sm" [href]="m.urlExterna" target="_blank" rel="noopener">Abrir link</a>
+                            }
+                          </div>
                         </div>
+
+                        @if (pdfPreview(m); as pdfUrl) {
+                          <iframe class="pdf" [src]="pdfUrl" title="Pre-visualizacao do PDF"></iframe>
+                        }
                       }
                     </div>
                   } @else {
                     <p class="muted small">Sem materiais anexados.</p>
+                  }
+
+                  <!-- RN11: so o ALUNO conclui e avalia. -->
+                  @if (auth.ehAluno()) {
+                    <section class="progresso">
+                      @if (!a.progresso?.concluida) {
+                        <button class="btn btn-primary" type="button" (click)="concluir(a)" [disabled]="concluindo()">
+                          {{ concluindo() ? 'Marcando...' : '✓ Marcar aula como concluida' }}
+                        </button>
+                        <p class="muted small">Conclua a aula para poder avalia-la.</p>
+                      } @else {
+                        <div class="concluida-badge">✓ Aula concluida</div>
+                        <div class="avaliacao">
+                          <span class="small">Sua avaliacao:</span>
+                          <div class="estrelas" role="radiogroup" aria-label="Avaliar aula">
+                            @for (n of estrelas; track n) {
+                              <button class="estrela" type="button" role="radio"
+                                      [class.ativa]="n <= (a.progresso?.nota || 0)"
+                                      [attr.aria-checked]="n === a.progresso?.nota"
+                                      (click)="avaliar(a, n)" [disabled]="avaliando()"
+                                      [attr.aria-label]="n + ' estrelas'">★</button>
+                            }
+                          </div>
+                        </div>
+                      }
+                    </section>
+                  }
+
+                  @if (a.quantidadeAvaliacoes > 0) {
+                    <div class="rating-publico">
+                      <span class="estrelas-leitura">{{ estrelasCheias(a.mediaNotas) }}</span>
+                      <span class="small muted">{{ a.mediaNotas.toFixed(1) }} · {{ a.quantidadeAvaliacoes }} avaliacao(oes)</span>
+                    </div>
                   }
 
                   <section class="comentarios">
@@ -139,12 +193,15 @@ import { StorageFilesService } from '../../core/storage-files.service';
                       <textarea class="textarea" formControlName="texto" placeholder="Escreva um comentario..."
                                 aria-label="Novo comentario"></textarea>
                       <div class="row">
-                        <!-- Aluno nao ve o seletor: o backend forca Publico (RN03). -->
+                        <!-- Comentario de ALUNO e SEMPRE publico (RN03 no servidor):
+                             sem seletor, apenas o aviso. Professor/ADMIN escolhem. -->
                         @if (auth.podeVerPrivado()) {
                           <select class="select" formControlName="visibilidade" aria-label="Visibilidade">
                             <option value="Publico">Publico</option>
                             <option value="Privado">Privado (so professores)</option>
                           </select>
+                        } @else {
+                          <span class="badge">Comentario publico</span>
                         }
                         <button class="btn btn-primary btn-sm" type="submit" [disabled]="comentando()">
                           {{ comentando() ? 'Enviando...' : 'Comentar' }}
@@ -297,9 +354,36 @@ import { StorageFilesService } from '../../core/storage-files.service';
     .detalhe { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 1rem; }
     .conteudo { white-space: pre-wrap; }
 
-    .materiais { display: flex; flex-direction: column; gap: .4rem; }
-    .material { display: flex; align-items: center; gap: .6rem; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: var(--r-md); background: #fcfdff; }
+    .materiais { display: flex; flex-direction: column; gap: .5rem; }
+    .material { display: flex; align-items: center; gap: .7rem; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: var(--r-md); background: #fcfdff; }
     .tipo { font-size: 1rem; }
+
+    /* Preview: thumbnail clicavel do material. */
+    .preview {
+      flex: 0 0 auto; width: 76px; height: 52px; border-radius: var(--r-sm); overflow: hidden;
+      background: var(--canvas); display: flex; align-items: center; justify-content: center;
+      border: 1px solid var(--line); text-decoration: none;
+    }
+    .preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .preview.icone { font-size: 1.5rem; }
+    .preview.yt { background-size: cover; background-position: center; position: relative; }
+    .preview.yt .play {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 1.3rem; text-shadow: 0 1px 4px rgba(0,0,0,.6);
+    }
+    .acoes-material { gap: .3rem; flex-wrap: wrap; }
+    .pdf { width: 100%; height: 520px; border: 1px solid var(--line); border-radius: var(--r-md); background: #fff; }
+
+    /* Progresso + estrelas (RN11). */
+    .progresso { display: flex; flex-direction: column; gap: .5rem; padding: .8rem; border: 1px dashed var(--line); border-radius: var(--r-md); background: var(--canvas); }
+    .concluida-badge { color: #15803d; font-weight: 700; font-size: .9rem; }
+    .avaliacao { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+    .estrelas { display: inline-flex; gap: .1rem; }
+    .estrela { background: none; border: 0; cursor: pointer; font-size: 1.7rem; line-height: 1; color: #cbd5e1; padding: 0 .05rem; }
+    .estrela.ativa { color: #f59e0b; }
+    .estrela:disabled { cursor: default; }
+    .rating-publico { display: flex; align-items: center; gap: .5rem; }
+    .estrelas-leitura { color: #f59e0b; letter-spacing: .05em; }
 
     .comentarios { border-top: 1px dashed var(--line); padding-top: 1rem; }
     .comentarios h4 { font-size: .9rem; margin-bottom: .6rem; }
@@ -323,6 +407,8 @@ import { StorageFilesService } from '../../core/storage-files.service';
     .lista-materiais li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .4rem .6rem; background: var(--canvas); border-radius: var(--r-sm); font-size: .86rem; }
 
     @media (max-width: 640px) {
+      .pdf { height: 360px; }
+      .material { flex-wrap: wrap; }
       .filtros { grid-template-columns: 1fr; }
       /* Cabecalho do card de aula: data + titulo + acoes nao cabem em 390px.
          Empilha e deixa a linha de acoes quebrar em vez de estourar a pagina. */
@@ -373,6 +459,11 @@ export class AulasComponent {
   readonly comentarios = signal<Comentario[]>([]);
   readonly comentando = signal(false);
   readonly processando = signal(false);
+  readonly concluindo = signal(false);
+  readonly avaliando = signal(false);
+
+  /** Estrelas 1..5 do seletor de avaliacao. */
+  readonly estrelas = [1, 2, 3, 4, 5] as const;
 
   readonly drawer = signal(false);
   readonly salvando = signal(false);
@@ -453,6 +544,55 @@ export class AulasComponent {
     this.api.listarComentarios(a.id).subscribe({
       next: (c) => this.comentarios.set(c),
       error: (e) => this.erro.set(mensagemErro(e)),
+    });
+    // O detalhe traz progresso do aluno + media de notas (RN11). A lista nao
+    // carrega progresso individual (evita N chamadas); busca ao abrir.
+    this.api.obterAula(a.id).subscribe({
+      next: (detalhe) => {
+        this.aulaAberta.set(detalhe);
+        this.aulas.update((l) => l.map((x) => (x.id === detalhe.id ? { ...x, ...detalhe } : x)));
+      },
+      error: () => { /* mantem o resumo ja exibido */ },
+    });
+  }
+
+  concluir(a: Aula): void {
+    this.concluindo.set(true);
+    this.api.concluirAula(a.id).subscribe({
+      next: (p) => {
+        this.concluindo.set(false);
+        this.atualizarProgresso(a.id, p);
+      },
+      error: (e) => { this.concluindo.set(false); this.erro.set(mensagemErro(e)); },
+    });
+  }
+
+  avaliar(a: Aula, nota: number): void {
+    this.avaliando.set(true);
+    this.api.avaliarAula(a.id, nota).subscribe({
+      next: (p) => {
+        this.avaliando.set(false);
+        this.atualizarProgresso(a.id, p);
+        this.aviso.set('Obrigado por avaliar a aula!');
+        // A media muda apos votar: recarrega o detalhe para refletir o rating.
+        this.recarregarDetalhe(a.id);
+      },
+      error: (e) => { this.avaliando.set(false); this.erro.set(mensagemErro(e)); },
+    });
+  }
+
+  private atualizarProgresso(aulaId: Guid, progresso: ProgressoAula): void {
+    this.aulaAberta.update((x) => (x && x.id === aulaId ? { ...x, progresso } : x));
+    this.aulas.update((l) => l.map((x) => (x.id === aulaId ? { ...x, progresso } : x)));
+  }
+
+  private recarregarDetalhe(aulaId: Guid): void {
+    this.api.obterAula(aulaId).subscribe({
+      next: (d) => {
+        if (this.aulaAberta()?.id === aulaId) this.aulaAberta.set(d);
+        this.aulas.update((l) => l.map((x) => (x.id === aulaId ? { ...x, ...d } : x)));
+      },
+      error: () => { /* nao bloqueia */ },
     });
   }
 
@@ -609,5 +749,36 @@ export class AulasComponent {
   private tituloDoLink(url: string): string {
     if (url.includes('youtu')) return 'Videoaula (YouTube)';
     try { return new URL(url).hostname; } catch { return url; }
+  }
+
+  // ---------------- Previews e rating (RN11) ----------------
+
+  /** Extrai o id do video do YouTube de varios formatos de URL (ou null). */
+  youtubeId(m: Material): string | null {
+    const url = m.urlExterna;
+    if (!url) return null;
+    const achado = url.match(
+      /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/,
+    );
+    return achado ? achado[1] : null;
+  }
+
+  thumbnailYoutube(ytId: string): string {
+    return `url(https://img.youtube.com/vi/${ytId}/hqdefault.jpg)`;
+  }
+
+  typeImagem(m: Material): boolean {
+    return m.tipo === 'Imagem' && !!m.arquivoFileId;
+  }
+
+  /** URL de pre-visualizacao do PDF (iframe), quando o material e um PDF. */
+  pdfPreview(m: Material): string | null {
+    return m.tipo === 'Pdf' && m.arquivoFileId ? this.storage.publicFileUrl(m.arquivoFileId) : null;
+  }
+
+  /** Estrelas cheias (arredondando) para leitura da media. */
+  estrelasCheias(media: number): string {
+    const n = Math.round(media);
+    return '\u2605'.repeat(n) + '\u2606'.repeat(Math.max(0, 5 - n));
   }
 }

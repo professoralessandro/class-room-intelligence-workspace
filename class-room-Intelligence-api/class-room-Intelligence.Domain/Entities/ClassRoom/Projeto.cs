@@ -29,5 +29,36 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         public bool Ativo { get; set; } = true;
 
         public ICollection<Classe> Classes { get; set; } = new List<Classe>();
+
+        /// <summary>
+        /// Vinculos de aluno ao PROJETO (curso).
+        ///
+        /// A matricula em <see cref="Classe"/> diz em que turma o aluno estuda;
+        /// este vinculo diz a qual curso ele pertence. Sao distintos de proposito:
+        /// o ADMIN cadastra o aluno ja em um ou mais cursos, antes de existir
+        /// turma, e quem da acesso e o projeto, nao a turma.
+        /// </summary>
+        public ICollection<AlunoProjeto> Alunos { get; set; } = new List<AlunoProjeto>();
+    }
+
+    /// <summary>
+    /// Vinculo aluno (Usuario.Id) x projeto. Um aluno pode estar em UM OU MAIS
+    /// projetos; o cadastro exige pelo menos um. A exclusao e LOGICA (Ativo=false),
+    /// mesma regra da matricula (RN10): o vinculo faz parte do historico do aluno.
+    /// </summary>
+    [Table("AlunoProjetos", Schema = "ESCOLA")]
+    public sealed class AlunoProjeto : BaseEntity
+    {
+        [Required]
+        public Guid ProjetoId { get; set; }
+
+        [Required]
+        public Guid AlunoId { get; set; }
+
+        public DateTime DataEntrada { get; set; } = DateTime.UtcNow;
+
+        public bool Ativo { get; set; } = true;
+
+        public Projeto? Projeto { get; set; }
     }
 }

@@ -109,6 +109,23 @@ namespace ClassRoomIntelligence.Api.Controllers
         public async Task<ActionResult<ComentarioDto>> Comentar(
             Guid id, [FromBody] ComentarioRequestDto dto, [FromServices] IComentarioService comentarios, CancellationToken ct)
             => Ok(await comentarios.ComentarAulaAsync(id, dto, Escopo, ct));
+
+        // ---- RN11: progresso do ALUNO (concluir + avaliar 5 estrelas) ----
+
+        [HttpGet("{id:guid}/progresso")]
+        public async Task<ActionResult<ProgressoAulaDto>> Progresso(
+            Guid id, [FromServices] IAulaProgressoService progresso, CancellationToken ct)
+            => Ok(await progresso.ObterAsync(id, Escopo, ct));
+
+        [HttpPost("{id:guid}/concluir")]
+        public async Task<ActionResult<ProgressoAulaDto>> Concluir(
+            Guid id, [FromServices] IAulaProgressoService progresso, CancellationToken ct)
+            => Ok(await progresso.ConcluirAsync(id, Escopo, ct));
+
+        [HttpPut("{id:guid}/avaliar")]
+        public async Task<ActionResult<ProgressoAulaDto>> Avaliar(
+            Guid id, [FromBody] AvaliarAulaRequestDto dto, [FromServices] IAulaProgressoService progresso, CancellationToken ct)
+            => Ok(await progresso.AvaliarAsync(id, dto, Escopo, ct));
     }
 
     [Route("api/comentarios")]

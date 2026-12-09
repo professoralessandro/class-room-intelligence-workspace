@@ -189,6 +189,9 @@ erros (`400`/`403`/`404`/`409`/`413`) em
 
 ## 10. Fora de escopo (próximas histórias)
 
+- **[`CRI-002`](CRI-002-experiencia-do-aluno-na-aula.md)** — experiência do aluno na aula:
+  previews (YouTube/imagem/PDF), download de material, conclusão da aula + avaliação
+  em 5 estrelas e comentário do aluno sempre público.
 - Tela de "trocar usuário" no frontend (login é por `localStorage` — comportamento atual).
 - Rotina de limpeza de arquivo órfão na Storage (§9 da feature).
 - Upload de vídeo acima de 5 MB na Storage (`RequestSizeLimit`).

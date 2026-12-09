@@ -60,6 +60,40 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.ToTable("AlunoComentarios", "ESCOLA");
                 });
 
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.AlunoProjeto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AlunoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DataCadastro")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<DateTime>("DataEntrada")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("ProjetoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AlunoId");
+
+                    b.HasIndex("ProjetoId", "AlunoId")
+                        .IsUnique();
+
+                    b.ToTable("AlunoProjetos", "ESCOLA");
+                });
+
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.Aula", b =>
                 {
                     b.Property<Guid>("Id")
@@ -205,6 +239,49 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.HasIndex("AulaId");
 
                     b.ToTable("AulaMateriais", "ESCOLA");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.AulaProgresso", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AlunoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("AulaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("AvaliadaEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("Concluida")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ConcluidaEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DataCadastro")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<int?>("Nota")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AlunoId");
+
+                    b.HasIndex("AulaId", "AlunoId")
+                        .IsUnique();
+
+                    b.ToTable("AulaProgressos", "ESCOLA");
                 });
 
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.Classe", b =>
@@ -451,6 +528,10 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("FotoFileId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -491,6 +572,23 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                         .HasForeignKey("AutorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.AlunoProjeto", b =>
+                {
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.Usuarios.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("AlunoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.Projeto", "Projeto")
+                        .WithMany("Alunos")
+                        .HasForeignKey("ProjetoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Projeto");
                 });
 
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.Aula", b =>
@@ -549,6 +647,23 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.Navigation("Aula");
                 });
 
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.AulaProgresso", b =>
+                {
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.Usuarios.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("AlunoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.Aula", "Aula")
+                        .WithMany()
+                        .HasForeignKey("AulaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Aula");
+                });
+
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.Classe", b =>
                 {
                     b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.Projeto", "Projeto")
@@ -595,6 +710,8 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.Projeto", b =>
                 {
+                    b.Navigation("Alunos");
+
                     b.Navigation("Classes");
                 });
 #pragma warning restore 612, 618

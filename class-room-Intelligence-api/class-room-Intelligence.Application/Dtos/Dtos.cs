@@ -152,6 +152,41 @@ namespace ClassRoomIntelligence.Application.Dtos
         /// vazia para nao carregar comentarios de N aulas sem necessidade.
         /// </summary>
         public List<ComentarioDto> Comentarios { get; set; } = new();
+
+        /// <summary>
+        /// Progresso do ALUNO que pediu (RN11): concluiu? nota? Nulo para
+        /// ADMIN/PROFESSOR (eles nao concluem/avaliam). Preenchido so no detalhe.
+        /// </summary>
+        public ProgressoAulaDto? Progresso { get; set; }
+
+        /// <summary>
+        /// Media das notas dos alunos (1..5) e quantos votaram. Visivel a todos
+        /// que veem a aula: e o "rating" que o aluno/professor enxergam.
+        /// </summary>
+        public double MediaNotas { get; set; }
+        public int QuantidadeAvaliacoes { get; set; }
+    }
+
+    /// <summary>
+    /// Progresso de um aluno numa aula: marca "concluida" e, DEPOIS disso,
+    /// vota com 1..5 estrelas (RN11).
+    /// </summary>
+    public sealed class ProgressoAulaDto
+    {
+        public bool Concluida { get; set; }
+        public DateTime? ConcluidaEm { get; set; }
+        public int? Nota { get; set; }
+        public DateTime? AvaliadaEm { get; set; }
+
+        /// <summary>A nota so pode ser dada depois de concluir.</summary>
+        public bool PodeAvaliar => Concluida;
+    }
+
+    /// <summary>Corpo do POST de avaliacao (RN11).</summary>
+    public sealed class AvaliarAulaRequestDto
+    {
+        [Range(1, 5, ErrorMessage = "A nota deve ser de 1 a 5 estrelas.")]
+        public int Nota { get; set; }
     }
 
     public sealed class EventoCalendarioDto
@@ -208,6 +243,61 @@ namespace ClassRoomIntelligence.Application.Dtos
         public List<ClasseDto> Classes { get; set; } = new();
         public List<AulaDto> Aulas { get; set; } = new();
         public List<ComentarioAlunoDto> Comentarios { get; set; } = new();
+    }
+
+    // =========================================================================
+    // USUARIO (cadastro/edicao pelo ADMIN)
+    // =========================================================================
+    public sealed class UsuarioRequestDto
+    {
+        [Required, MaxLength(150)]
+        public string Nome { get; set; } = string.Empty;
+
+        [Required, MaxLength(200), EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
+        /// <summary>Obrigatoria na CRIACAO; na EDICAO e opcional (vazio = mantem).</summary>
+        [MinLength(8)]
+        public string? Senha { get; set; }
+
+        /// <summary>PROFESSOR | ALUNO (ADMIN nao e criado/editado por esta rota).</summary>
+        [Required]
+        public string Perfil { get; set; } = "ALUNO";
+
+        [MaxLength(30)]
+        public string? Telefone { get; set; }
+
+        /// <summary>
+        /// fileId da foto na Storage API (RN07). O binario nao passa por aqui --
+        /// o frontend envia para a Storage e manda so o id. Nulo = sem foto.
+        /// </summary>
+        [MaxLength(100)]
+        public string? FotoFileId { get; set; }
+
+        /// <summary>
+        /// Projetos (cursos) do ALUNO. Obrigatorio ao menos UM quando o perfil e
+        /// ALUNO -- um aluno sem curso nao tem escopo na plataforma.
+        /// </summary>
+        public List<Guid> ProjetoIds { get; set; } = new();
+    }
+
+    public sealed class UsuarioProjetoDto
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; } = string.Empty;
+    }
+
+    public sealed class UsuarioDto
+    {
+        /// <summary>Usuario.Id (GUID) -- o mesmo id que identifica o dono dos arquivos.</summary>
+        public Guid Id { get; set; }
+        public string Nome { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string Perfil { get; set; } = string.Empty;
+        public string? Telefone { get; set; }
+        public string? FotoFileId { get; set; }
+        public bool Ativo { get; set; }
+        public List<UsuarioProjetoDto> Projetos { get; set; } = new();
     }
 
     // =========================================================================

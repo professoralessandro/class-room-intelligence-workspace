@@ -57,17 +57,18 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 .AnyAsync(ct);
             if (!aulaVisivel) throw new UnauthorizedAccessException($"Aula {aulaId} nao pertence ao usuario.");
 
-            // RN03: aluno so comenta publico. 403 explicito, nao silencio -- o
-            // cliente precisa saber que o comentario NAO saiu como ele pediu.
-            if (!escopo.PodeLerPrivado && dto.Visibilidade == VisibilidadeComentario.Privado)
-                throw new UnauthorizedAccessException("Aluno nao pode publicar comentario privado.");
+            // RN03: comentario de ALUNO e SEMPRE publico. O servidor forca
+            // Publico (ignora o que vier no corpo), para que o aluno nunca consiga
+            // criar um comentario privado -- nem por engano, nem por requisicao
+            // manual. Professor/ADMIN continua podendo escolher a visibilidade.
+            var visibilidade = escopo.EhAluno ? VisibilidadeComentario.Publico : dto.Visibilidade;
 
             var comentario = new AulaComentario
             {
                 AulaId = aulaId,
                 AutorId = escopo.UsuarioId,
                 Texto = dto.Texto.Trim(),
-                Visibilidade = escopo.PodeLerPrivado ? dto.Visibilidade : VisibilidadeComentario.Publico
+                Visibilidade = visibilidade
             };
 
             _db.AulaComentarios.Add(comentario);

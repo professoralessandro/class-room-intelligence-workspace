@@ -81,6 +81,7 @@ namespace ClassRoomIntelligence.Tests
                 DELETE FROM ESCOLA.AulaMateriais;
                 DELETE FROM ESCOLA.Aulas;
                 DELETE FROM ESCOLA.Matriculas;
+                DELETE FROM ESCOLA.AlunoProjetos;
                 DELETE FROM ESCOLA.Classes;
                 DELETE FROM ESCOLA.Projetos;
                 DELETE FROM USUARIO.LogAuditoria;
@@ -103,6 +104,7 @@ namespace ClassRoomIntelligence.Tests
         public required Guid AlunoId { get; init; }
         public required Guid OutroAlunoId { get; init; }
         public required Guid ProjetoId { get; init; }
+        public required Guid OutroProjetoId { get; init; }
         public required Guid ClasseId { get; init; }
         public required Guid OutraClasseId { get; init; }
         public required Guid AulaId { get; init; }
@@ -165,6 +167,7 @@ namespace ClassRoomIntelligence.Tests
                 AlunoId = aluno.Id,
                 OutroAlunoId = outroAluno.Id,
                 ProjetoId = projeto.Id,
+                OutroProjetoId = outroProjeto.Id,
                 ClasseId = classe.Id,
                 OutraClasseId = outraClasse.Id,
                 AulaId = aula.Id,

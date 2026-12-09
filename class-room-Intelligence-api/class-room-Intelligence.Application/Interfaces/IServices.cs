@@ -48,6 +48,18 @@ namespace ClassRoomIntelligence.Application.Interfaces
         Task<IReadOnlyList<EventoCalendarioDto>> CalendarioAsync(Guid classeId, int ano, int mes, EscopoUsuario escopo, CancellationToken ct = default);
     }
 
+    /// <summary>
+    /// Progresso do ALUNO na aula (RN11): concluir e, depois de concluida, votar
+    /// com 1..5 estrelas. So o ALUNO destinatario da aula pode operar; o preciso
+    /// escopo vem do token.
+    /// </summary>
+    public interface IAulaProgressoService
+    {
+        Task<ProgressoAulaDto> ObterAsync(Guid aulaId, EscopoUsuario escopo, CancellationToken ct = default);
+        Task<ProgressoAulaDto> ConcluirAsync(Guid aulaId, EscopoUsuario escopo, CancellationToken ct = default);
+        Task<ProgressoAulaDto> AvaliarAsync(Guid aulaId, AvaliarAulaRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+    }
+
     public interface IComentarioService
     {
         Task<IReadOnlyList<ComentarioDto>> ListarDaAulaAsync(Guid aulaId, EscopoUsuario escopo, CancellationToken ct = default);
@@ -70,6 +82,17 @@ namespace ClassRoomIntelligence.Application.Interfaces
     public interface IConversaService
     {
         Task<ConversaResponseDto> IniciarAsync(Guid alunoId, ConversaRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+    }
+
+    /// <summary>
+    /// Cadastro e edicao de usuarios (ADMIN). O ALUNO exige ao menos um projeto
+    /// (curso); foto de perfil e so o fileId da Storage API (RN07).
+    /// </summary>
+    public interface IUsuarioService
+    {
+        Task<IReadOnlyList<UsuarioDto>> ListarAsync(string? perfil, CancellationToken ct = default);
+        Task<UsuarioDto> CriarAsync(UsuarioRequestDto dto, CancellationToken ct = default);
+        Task<UsuarioDto> AtualizarAsync(Guid id, UsuarioRequestDto dto, CancellationToken ct = default);
     }
 
     /// <summary>

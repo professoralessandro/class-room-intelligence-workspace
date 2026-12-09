@@ -58,6 +58,14 @@ export interface Material {
   ordem?: number;
 }
 
+export interface ProgressoAula {
+  concluida: boolean;
+  concluidaEm?: string | null;
+  nota?: number | null;
+  avaliadaEm?: string | null;
+  podeAvaliar: boolean;
+}
+
 export interface Aula {
   id: Guid;
   classeId: Guid;
@@ -69,6 +77,11 @@ export interface Aula {
   paraTurmaInteira: boolean;
   alunosDestinatarios: Guid[];
   materiais: Material[];
+  /** Progresso do aluno logado (nulo para professor/ADMIN). */
+  progresso?: ProgressoAula | null;
+  /** Media das notas (1..5) e quantos avaliaram. */
+  mediaNotas: number;
+  quantidadeAvaliacoes: number;
 }
 
 export interface EventoCalendario {
@@ -101,11 +114,32 @@ export interface AlunoDetalhe {
   comentarios: ComentarioAluno[];
 }
 
+export interface UsuarioProjetoResumo {
+  id: Guid;
+  nome: string;
+}
+
 export interface UsuarioCriado {
   id: Guid;
   nome: string;
   email: string;
   perfil: Perfil;
   telefone?: string | null;
+  /** fileId da foto na Storage API (nulo = sem foto). */
+  fotoFileId?: string | null;
   ativo: boolean;
+  /** Projetos (cursos) do ALUNO. */
+  projetos: UsuarioProjetoResumo[];
+}
+
+/** Corpo de criacao/edicao de usuario (ADMIN). */
+export interface UsuarioPayload {
+  nome: string;
+  email: string;
+  /** Obrigatoria na criacao; vazia na edicao mantem a senha atual. */
+  senha?: string;
+  perfil: Perfil;
+  telefone?: string;
+  fotoFileId?: string | null;
+  projetoIds: Guid[];
 }

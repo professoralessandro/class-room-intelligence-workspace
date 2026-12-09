@@ -48,6 +48,14 @@ namespace ClassRoomIntelligence.Domain.Entities.Usuarios
         [MaxLength(30)]
         public string? Telefone { get; set; }
 
+        /// <summary>
+        /// Id do arquivo de foto de perfil na Storage API (RN07). O binario nunca
+        /// passa por esta API: o frontend envia para a Storage e grava aqui so o
+        /// fileId. Nulo = sem foto; a tela cai para a inicial do nome.
+        /// </summary>
+        [MaxLength(100)]
+        public string? FotoFileId { get; set; }
+
         public bool Ativo { get; set; } = true;
 
         [Column("DataCadastro")]

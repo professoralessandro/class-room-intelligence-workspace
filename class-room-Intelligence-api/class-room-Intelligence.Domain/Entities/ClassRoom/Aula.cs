@@ -160,3 +160,44 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         public bool Ativo { get; set; } = true;
     }
 }
+
+namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
+{
+    /// <summary>
+    /// Progresso de UM aluno em UMA aula: se concluiu e, depois disso, quantas
+    /// estrelas deu (1..5).
+    ///
+    /// Uma linha por par (AulaId, AlunoId) -- indice unico no DbContext. O
+    /// historico de conclusao/nota faz parte do produto (o aluno "terminou a
+    /// aula e avaliou"), por isso a exclusao e LOGICA (Ativo=false), como nas
+    /// demais entidades.
+    ///
+    /// Regra: a nota SO existe depois da conclusao. O servico garante a ordem
+    /// (concluir -> avaliar); aqui a invariante aplicada e a mesma dos materiais
+    /// (ConteudoValido) -- nao expressavel como CHECK de forma portavel.
+    /// </summary>
+    [Table("AulaProgressos", Schema = "ESCOLA")]
+    public sealed class AulaProgresso : BaseEntity
+    {
+        [Required]
+        public Guid AulaId { get; set; }
+
+        [Required]
+        public Guid AlunoId { get; set; }
+
+        public bool Concluida { get; set; }
+
+        /// <summary>Quando marcou como concluida (UTC).</summary>
+        public DateTime? ConcluidaEm { get; set; }
+
+        /// <summary>Nota de 1 a 5; nula enquanto nao avaliar.</summary>
+        public int? Nota { get; set; }
+
+        /// <summary>Quando votou (UTC).</summary>
+        public DateTime? AvaliadaEm { get; set; }
+
+        public bool Ativo { get; set; } = true;
+
+        public Aula? Aula { get; set; }
+    }
+}

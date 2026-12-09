@@ -54,6 +54,22 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             // aplicada no servidor -- nunca no template. Fica fora do Projetar
             // para nao custar nada na LISTAGEM (N aulas x comentarios).
             dto.Comentarios = await CarregarComentariosAsync(id, escopo, ct);
+
+            // RN11: o progresso e SO do aluno logado; para professor/ADMIN fica nulo.
+            if (escopo.EhAluno && escopo.AlunoId.HasValue)
+            {
+                var alunoId = escopo.AlunoId.Value;
+                var p = await _db.AulaProgressos.AsNoTracking()
+                    .FirstOrDefaultAsync(x => x.AulaId == id && x.AlunoId == alunoId && x.Ativo, ct);
+                dto.Progresso = new ProgressoAulaDto
+                {
+                    Concluida = p?.Concluida ?? false,
+                    ConcluidaEm = p?.ConcluidaEm,
+                    Nota = p?.Nota,
+                    AvaliadaEm = p?.AvaliadaEm
+                };
+            }
+
             return dto;
         }
 
@@ -203,7 +219,11 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 {
                     Id = m.Id, Tipo = m.Tipo, ArquivoFileId = m.ArquivoFileId,
                     UrlExterna = m.UrlExterna, Titulo = m.Titulo, Descricao = m.Descricao, Ordem = m.Ordem
-                }).ToList()
+                }).ToList(),
+                // RN11: o rating e publico a quem ve a aula.
+                MediaNotas = _db.AulaProgressos.Where(p => p.AulaId == a.Id && p.Ativo && p.Nota != null)
+                                               .Average(p => (double?)p.Nota) ?? 0,
+                QuantidadeAvaliacoes = _db.AulaProgressos.Count(p => p.AulaId == a.Id && p.Ativo && p.Nota != null)
             });
     }
 }

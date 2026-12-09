@@ -106,16 +106,41 @@ namespace ClassRoomIntelligence.Tests
         }
 
         [Fact]
-        public async Task Aluno_recebe_403_ao_pedir_comentario_privado()
+        public async Task Aluno_que_pede_privado_e_gravado_como_publico()
         {
             await using var db = _banco.NovoContexto();
             var c = await Cenario.CriarAsync(db);
             var service = new ComentarioService(db);
 
+            // Regra nova: comentario de ALUNO e SEMPRE publico. O servidor ignora o
+            // "Privado" pedido e grava Publico (nao vira 403, que esconderia do
+            // aluno que o comentario dele saiu publico).
             var dto = new ComentarioRequestDto { Texto = "quero privado", Visibilidade = VisibilidadeComentario.Privado };
 
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(
-                () => service.ComentarAulaAsync(c.AulaId, dto, c.EscopoAluno));
+            var criado = await service.ComentarAulaAsync(c.AulaId, dto, c.EscopoAluno);
+
+            Assert.Equal(VisibilidadeComentario.Publico, criado.Visibilidade);
+        }
+
+        [Fact]
+        public async Task Comentario_privado_de_aluno_nao_vaza_na_listagem_do_aluno()
+        {
+            await using var db = _banco.NovoContexto();
+            var c = await Cenario.CriarAsync(db);
+            var service = new ComentarioService(db);
+
+            // Mesmo que exista uma linha Privado de ALUNO (legado/defeito), a
+            // listagem do aluno continua so com Publico -- filtro no servidor.
+            db.AulaComentarios.Add(new ClassRoomIntelligence.Domain.Entities.ClassRoom.AulaComentario
+            {
+                AulaId = c.AulaId, AutorId = c.AlunoId, Texto = "legado privado",
+                Visibilidade = VisibilidadeComentario.Privado, Ativo = true
+            });
+            await db.SaveChangesAsync();
+
+            var lista = await service.ListarDaAulaAsync(c.AulaId, c.EscopoAluno);
+
+            Assert.DoesNotContain(lista, x => x.Visibilidade == VisibilidadeComentario.Privado);
         }
 
         [Fact]

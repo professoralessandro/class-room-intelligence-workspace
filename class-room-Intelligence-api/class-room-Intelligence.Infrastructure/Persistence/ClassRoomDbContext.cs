@@ -25,10 +25,12 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
         public DbSet<Projeto> Projetos => Set<Projeto>();
         public DbSet<Classe> Classes => Set<Classe>();
         public DbSet<Matricula> Matriculas => Set<Matricula>();
+        public DbSet<AlunoProjeto> AlunoProjetos => Set<AlunoProjeto>();
         public DbSet<Aula> Aulas => Set<Aula>();
         public DbSet<AulaMaterial> AulaMateriais => Set<AulaMaterial>();
         public DbSet<AulaComentario> AulaComentarios => Set<AulaComentario>();
         public DbSet<AulaAluno> AulaAlunos => Set<AulaAluno>();
+        public DbSet<AulaProgresso> AulaProgressos => Set<AulaProgresso>();
         public DbSet<AlunoComentario> AlunoComentarios => Set<AlunoComentario>();
 
         /// <summary>Trilha de auditoria das escritas (RN09).</summary>
@@ -62,6 +64,25 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
                     .WithOne(x => x.Projeto)
                     .HasForeignKey(x => x.ProjetoId)
                     .OnDelete(DeleteBehavior.Restrict);   // exclusao logica, nunca cascade
+                e.HasMany(x => x.Alunos)
+                    .WithOne(x => x.Projeto)
+                    .HasForeignKey(x => x.ProjetoId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<AlunoProjeto>(e =>
+            {
+                // Um aluno por projeto (vinculo duplicado -> 409).
+                e.HasIndex(x => new { x.ProjetoId, x.AlunoId }).IsUnique();
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                e.HasOne(x => x.Projeto)
+                    .WithMany(x => x.Alunos)
+                    .HasForeignKey(x => x.ProjetoId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne<Usuario>()
+                    .WithMany()
+                    .HasForeignKey(x => x.AlunoId)
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
             modelBuilder.Entity<Classe>(e =>
@@ -133,6 +154,21 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
                 e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
                 e.HasOne(x => x.Aula)
                     .WithMany(x => x.Destinatarios)
+                    .HasForeignKey(x => x.AulaId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                e.HasOne<Usuario>()
+                    .WithMany()
+                    .HasForeignKey(x => x.AlunoId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<AulaProgresso>(e =>
+            {
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                // Uma linha por (aula, aluno): a conclusao/nota e unica.
+                e.HasIndex(x => new { x.AulaId, x.AlunoId }).IsUnique();
+                e.HasOne(x => x.Aula)
+                    .WithMany()
                     .HasForeignKey(x => x.AulaId)
                     .OnDelete(DeleteBehavior.Cascade);
                 e.HasOne<Usuario>()

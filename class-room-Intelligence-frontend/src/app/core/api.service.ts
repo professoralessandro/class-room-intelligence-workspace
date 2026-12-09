@@ -9,11 +9,13 @@ import {
   Classe,
   Comentario,
   ComentarioAluno,
+  ProgressoAula,
   EventoCalendario,
   Material,
   Perfil,
   Projeto,
   UsuarioCriado,
+  UsuarioPayload,
   Visibilidade,
 } from './models';
 
@@ -86,6 +88,17 @@ export class ApiService {
     return this.http.post<Comentario>(`${base}/aulas/${aulaId}/comentarios`, { texto, visibilidade });
   }
 
+  // ---------------- Progresso da aula (RN11) ----------------
+  obterProgresso(aulaId: Guid) {
+    return this.http.get<ProgressoAula>(`${base}/aulas/${aulaId}/progresso`);
+  }
+  concluirAula(aulaId: Guid) {
+    return this.http.post<ProgressoAula>(`${base}/aulas/${aulaId}/concluir`, {});
+  }
+  avaliarAula(aulaId: Guid, nota: number) {
+    return this.http.put<ProgressoAula>(`${base}/aulas/${aulaId}/avaliar`, { nota });
+  }
+
   // ---------------- Alunos ----------------
   listarAlunos(classeId?: Guid) {
     let p = new HttpParams();
@@ -108,7 +121,10 @@ export class ApiService {
     if (perfil) p = p.set('perfil', perfil);
     return this.http.get<UsuarioCriado[]>(`${base}/usuarios`, { params: p });
   }
-  criarUsuario(payload: { nome: string; email: string; senha: string; perfil: Perfil; telefone?: string }) {
+  criarUsuario(payload: UsuarioPayload) {
     return this.http.post<UsuarioCriado>(`${base}/usuarios`, payload);
+  }
+  atualizarUsuario(id: Guid, payload: UsuarioPayload) {
+    return this.http.put<UsuarioCriado>(`${base}/usuarios/${id}`, payload);
   }
 }
