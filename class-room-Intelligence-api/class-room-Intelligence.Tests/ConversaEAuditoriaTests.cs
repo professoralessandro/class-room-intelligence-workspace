@@ -29,7 +29,7 @@ namespace ClassRoomIntelligence.Tests
 
             var r = await service.IniciarAsync(c.AlunoId, new ConversaRequestDto { Mensagem = "Ola, aluno" }, c.EscopoProfessor);
 
-            Assert.True(r.MensagemId > 0);
+            Assert.NotEqual(Guid.Empty, r.MensagemId);
             Assert.Equal("PENDENTE", r.Situacao);
             Assert.Equal("5511999998888", r.Telefone);
             Assert.Equal("Ola, aluno", r.Mensagem);
@@ -107,12 +107,12 @@ namespace ClassRoomIntelligence.Tests
                 new Domain.Entities.Usuarios.LogAuditoria
                 {
                     UsuarioId = c.ProfessorId, UsuarioEmail = "p@teste.local", Perfil = "PROFESSOR",
-                    Metodo = "POST", Caminho = "/api/aulas", StatusCode = 201, Recurso = "Aula", RecursoId = 1
+                    Metodo = "POST", Caminho = "/api/aulas", StatusCode = 201, Recurso = "Aula", RecursoId = Guid.NewGuid()
                 },
                 new Domain.Entities.Usuarios.LogAuditoria
                 {
                     UsuarioId = c.ProfessorId, UsuarioEmail = "p@teste.local", Perfil = "PROFESSOR",
-                    Metodo = "POST", Caminho = "/api/projetos", StatusCode = 201, Recurso = "Projeto", RecursoId = 1
+                    Metodo = "POST", Caminho = "/api/projetos", StatusCode = 201, Recurso = "Projeto", RecursoId = Guid.NewGuid()
                 });
             await db.SaveChangesAsync();
 

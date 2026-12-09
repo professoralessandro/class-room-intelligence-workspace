@@ -48,8 +48,8 @@ namespace ClassRoomIntelligence.Domain.Entities.Usuarios
         [MaxLength(60)]
         public string? Recurso { get; set; }
 
-        /// <summary>Id do recurso quando a rota o informa.</summary>
-        public int? RecursoId { get; set; }
+        /// <summary>Id do recurso quando a rota o informa (Guid).</summary>
+        public Guid? RecursoId { get; set; }
 
         /// <summary>Mensagem de erro quando a escrita falhou (4xx/5xx).</summary>
         [MaxLength(500)]

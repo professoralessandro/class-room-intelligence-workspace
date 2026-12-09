@@ -53,7 +53,7 @@ namespace ClassRoomIntelligence.Tests
 
         public async Task InitializeAsync()
         {
-            // Garante o database e os schemas (o EnsureCreated nao cria o banco).
+            // Garante o database antes de migrar (o Migrate nao cria o banco).
             var master = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(ConnectionString) { InitialCatalog = "master" };
             await using (var conn = new Microsoft.Data.SqlClient.SqlConnection(master.ConnectionString))
             {
@@ -68,7 +68,9 @@ namespace ClassRoomIntelligence.Tests
                 IF SCHEMA_ID('USUARIO') IS NULL EXEC('CREATE SCHEMA USUARIO');
                 IF SCHEMA_ID('ESCOLA')  IS NULL EXEC('CREATE SCHEMA ESCOLA');
                 """);
-            await db.Database.EnsureCreatedAsync();
+            // Schema via MIGRATIONS (mesmo caminho da API). O EnsureCreated nao
+            // convive com migrations e criava um schema divergente do real.
+            await db.Database.MigrateAsync();
 
             // Banco limpo a cada rodada: os testes nao dependem de ordem.
             await db.Database.ExecuteSqlRawAsync("""
@@ -100,11 +102,11 @@ namespace ClassRoomIntelligence.Tests
         public required Guid OutroProfessorId { get; init; }
         public required Guid AlunoId { get; init; }
         public required Guid OutroAlunoId { get; init; }
-        public required int ProjetoId { get; init; }
-        public required int ClasseId { get; init; }
-        public required int OutraClasseId { get; init; }
-        public required int AulaId { get; init; }
-        public required int AulaDeOutroAlunoId { get; init; }
+        public required Guid ProjetoId { get; init; }
+        public required Guid ClasseId { get; init; }
+        public required Guid OutraClasseId { get; init; }
+        public required Guid AulaId { get; init; }
+        public required Guid AulaDeOutroAlunoId { get; init; }
 
         public EscopoUsuario EscopoProfessor => new(ProfessorId, "PROFESSOR", ProfessorId, null);
         public EscopoUsuario EscopoOutroProfessor => new(OutroProfessorId, "PROFESSOR", OutroProfessorId, null);

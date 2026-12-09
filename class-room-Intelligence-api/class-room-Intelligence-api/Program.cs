@@ -198,15 +198,21 @@ await using (var scope = app.Services.CreateAsyncScope())
     }
 
     // PASSO 2 -- schemas. O EF cria as TABELAS no schema declarado, mas nao
-    // cria o SCHEMA no SQL Server: sem isto o CREATE TABLE falha.
+    // cria o SCHEMA no SQL Server: sem isto o CREATE TABLE da migration falha.
     await db.Database.ExecuteSqlRawAsync("""
         IF SCHEMA_ID('USUARIO') IS NULL EXEC('CREATE SCHEMA USUARIO');
         IF SCHEMA_ID('ESCOLA')  IS NULL EXEC('CREATE SCHEMA ESCOLA');
         """);
 
-    // PASSO 3 -- tabelas.
-    await db.Database.EnsureCreatedAsync();
-    logger.LogInformation("Banco verificado (schemas USUARIO/ESCOLA).");
+    // PASSO 3 -- tabelas via MIGRATIONS (nao EnsureCreated).
+    //
+    // EnsureCreated criava o schema a partir do modelo e NAO tinha como aplicar
+    // mudanca em banco existente (mudar int -> Guid exigia DROP DATABASE). Com
+    // MigrateAsync, o schema vem de migrations versionadas e um banco ja
+    // existente e atualizado (com dados) sem ser recriado. Por isso o
+    // EnsureCreated de antes foi trocado aqui -- os dois NAO coexistem.
+    await db.Database.MigrateAsync();
+    logger.LogInformation("Banco migrado (schemas USUARIO/ESCOLA).");
 
     // Admin de bootstrap: cria se nao existir e troca a senha pendente.
     var emailAdmin = config["BootstrapAdmin:Email"] ?? "admin@classroom.local";

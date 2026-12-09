@@ -331,7 +331,7 @@ export class ProjetosComponent {
     this.turmas.set([]);
   }
 
-  carregarTurmas(projetoId: number): void {
+  carregarTurmas(projetoId: Guid): void {
     this.carregandoTurmas.set(true);
     this.api.listarClasses(projetoId).subscribe({
       next: (c) => { this.turmas.set(c); this.carregandoTurmas.set(false); },
@@ -370,7 +370,7 @@ export class ProjetosComponent {
     this.carregarAlunos(c.id);
   }
 
-  carregarAlunos(classeId: number): void {
+  carregarAlunos(classeId: Guid): void {
     this.api.listarAlunosDaClasse(classeId).subscribe({
       next: (a) => this.alunos.set(a),
       error: (e) => this.erro.set(mensagemErro(e)),
@@ -386,7 +386,7 @@ export class ProjetosComponent {
     }
   }
 
-  matricular(classeId: number, ev: Event): void {
+  matricular(classeId: Guid, ev: Event): void {
     ev.preventDefault();
     const alunoId = this.alunoParaMatricular();
     if (!alunoId) return;
@@ -402,7 +402,7 @@ export class ProjetosComponent {
     });
   }
 
-  desmatricular(classeId: number, alunoId: Guid): void {
+  desmatricular(classeId: Guid, alunoId: Guid): void {
     this.processando.set(true);
     this.api.desmatricular(classeId, alunoId).subscribe({
       next: () => {

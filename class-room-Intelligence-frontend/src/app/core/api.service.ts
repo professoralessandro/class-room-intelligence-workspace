@@ -33,35 +33,35 @@ export class ApiService {
   }
 
   // ---------------- Classes ----------------
-  listarClasses(projetoId: number) {
+  listarClasses(projetoId: Guid) {
     return this.http.get<Classe[]>(`${base}/classes`, { params: new HttpParams().set('projetoId', projetoId) });
   }
-  criarClasse(projetoId: number, nome: string, ano?: string, semestre?: string) {
+  criarClasse(projetoId: Guid, nome: string, ano?: string, semestre?: string) {
     return this.http.post<Classe>(`${base}/classes`, { projetoId, nome, ano, semestre });
   }
-  listarAlunosDaClasse(classeId: number) {
+  listarAlunosDaClasse(classeId: Guid) {
     return this.http.get<AlunoResumo[]>(`${base}/classes/${classeId}/alunos`);
   }
-  matricular(classeId: number, alunoId: Guid) {
+  matricular(classeId: Guid, alunoId: Guid) {
     return this.http.post<void>(`${base}/classes/${classeId}/matriculas`, { alunoId });
   }
-  desmatricular(classeId: number, alunoId: Guid) {
+  desmatricular(classeId: Guid, alunoId: Guid) {
     return this.http.delete<void>(`${base}/classes/${classeId}/matriculas/${alunoId}`);
   }
 
   // ---------------- Aulas ----------------
-  listarAulas(filtro: { classeId?: number; de?: string; ate?: string } = {}) {
+  listarAulas(filtro: { classeId?: Guid; de?: string; ate?: string } = {}) {
     let p = new HttpParams();
     if (filtro.classeId) p = p.set('classeId', filtro.classeId);
     if (filtro.de) p = p.set('de', filtro.de);
     if (filtro.ate) p = p.set('ate', filtro.ate);
     return this.http.get<Aula[]>(`${base}/aulas`, { params: p });
   }
-  obterAula(id: number) {
+  obterAula(id: Guid) {
     return this.http.get<Aula>(`${base}/aulas/${id}`);
   }
   criarAula(payload: {
-    classeId: number;
+    classeId: Guid;
     titulo: string;
     conteudo: string;
     dataAula: string;
@@ -70,24 +70,24 @@ export class ApiService {
   }) {
     return this.http.post<Aula>(`${base}/aulas`, payload);
   }
-  desativarAula(id: number) {
+  desativarAula(id: Guid) {
     return this.http.delete<void>(`${base}/aulas/${id}`);
   }
-  calendario(classeId: number, ano: number, mes: number) {
+  calendario(classeId: Guid, ano: number, mes: number) {
     const p = new HttpParams().set('classeId', classeId).set('ano', ano).set('mes', mes);
     return this.http.get<EventoCalendario[]>(`${base}/aulas/calendario`, { params: p });
   }
 
   // ---------------- Comentarios ----------------
-  listarComentarios(aulaId: number) {
+  listarComentarios(aulaId: Guid) {
     return this.http.get<Comentario[]>(`${base}/aulas/${aulaId}/comentarios`);
   }
-  comentar(aulaId: number, texto: string, visibilidade: Visibilidade) {
+  comentar(aulaId: Guid, texto: string, visibilidade: Visibilidade) {
     return this.http.post<Comentario>(`${base}/aulas/${aulaId}/comentarios`, { texto, visibilidade });
   }
 
   // ---------------- Alunos ----------------
-  listarAlunos(classeId?: number) {
+  listarAlunos(classeId?: Guid) {
     let p = new HttpParams();
     if (classeId) p = p.set('classeId', classeId);
     return this.http.get<AlunoResumo[]>(`${base}/alunos`, { params: p });

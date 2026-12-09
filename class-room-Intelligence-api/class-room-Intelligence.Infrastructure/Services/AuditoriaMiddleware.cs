@@ -99,7 +99,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         /// O PRIMEIRO segmento depois de /api e o recurso; o primeiro numero
         /// encontrado e o id.
         /// </summary>
-        private static (string? Recurso, int? RecursoId) DescreverRota(string caminho)
+        private static (string? Recurso, Guid? RecursoId) DescreverRota(string caminho)
         {
             var segmentos = caminho.Split('/', StringSplitOptions.RemoveEmptyEntries);
             if (segmentos.Length < 2 || !segmentos[0].Equals("api", StringComparison.OrdinalIgnoreCase))
@@ -118,10 +118,10 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 _ => segmentos[1]
             };
 
-            int? id = null;
+            Guid? id = null;
             foreach (var s in segmentos.Skip(2))
             {
-                if (int.TryParse(s, out var valor)) { id = valor; break; }
+                if (Guid.TryParse(s, out var valor)) { id = valor; break; }
             }
 
             return (recurso, id);

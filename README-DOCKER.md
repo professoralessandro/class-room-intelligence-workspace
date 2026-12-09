@@ -99,6 +99,34 @@ Ele sobe um `postgres:16-alpine` persistente (volume nomeado
 `chatbot-conversacional-docker_default` com o alias `postgres` e como
 usuário/banco/senha que a Storage já espera — nenhuma config da Storage muda.
 
+## Migrations do banco de dados
+
+O schema vem de **migrations do EF Core** (pasta
+`class-room-Intelligence.Infrastructure/Persistence/Migrations`), aplicadas
+sozinhas no start da API (`db.Database.MigrateAsync()`). Não usamos mais
+`EnsureCreated`, porque ele cria o schema direto do modelo e **não** consegue
+atualizar um banco existente (mudar o tipo de uma chave exigia recriar o banco).
+
+Mudou o modelo (entidade, FK, índice)? Gere uma migration nova:
+
+```powershell
+# Uma vez por máquina:
+dotnet tool install --global dotnet-ef --version 10.0.0
+
+cd class-room-Intelligence-api
+dotnet ef migrations add NomeDaMudanca `
+    -p class-room-Intelligence.Infrastructure `
+    -s class-room-Intelligence-api `
+    --output-dir Persistence\Migrations
+```
+
+- A migration **inicial** (`Initial`) foi gerada com todas as chaves em `Guid`
+  (`uniqueidentifier`) e já está versionada. No start, a API aplica o que falta.
+- `DesignTimeDbContextFactory` existe para o `dotnet ef` ler o modelo **sem**
+  subir a API; a connection string de design time é só placeholder.
+- Os testes (`BancoFixture`) também usam `MigrateAsync`, então o schema testado é
+  exatamente o schema de produção.
+
 ## Notas de manutenção
 
 - **Healthcheck do frontend usa `127.0.0.1`, não `localhost`.** No alpine o

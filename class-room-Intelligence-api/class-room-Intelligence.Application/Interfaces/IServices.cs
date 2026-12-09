@@ -26,38 +26,38 @@ namespace ClassRoomIntelligence.Application.Interfaces
     {
         Task<IReadOnlyList<ProjetoDto>> ListarAsync(EscopoUsuario escopo, CancellationToken ct = default);
         Task<ProjetoDto> CriarAsync(ProjetoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
-        Task<ProjetoDto> AtualizarAsync(int id, ProjetoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+        Task<ProjetoDto> AtualizarAsync(Guid id, ProjetoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
     }
 
     public interface IClasseService
     {
-        Task<IReadOnlyList<ClasseDto>> ListarAsync(int projetoId, EscopoUsuario escopo, CancellationToken ct = default);
+        Task<IReadOnlyList<ClasseDto>> ListarAsync(Guid projetoId, EscopoUsuario escopo, CancellationToken ct = default);
         Task<ClasseDto> CriarAsync(ClasseRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
-        Task<IReadOnlyList<AlunoResumoDto>> ListarAlunosAsync(int classeId, EscopoUsuario escopo, CancellationToken ct = default);
-        Task MatricularAsync(int classeId, Guid alunoId, EscopoUsuario escopo, CancellationToken ct = default);
-        Task DesmatricularAsync(int classeId, Guid alunoId, EscopoUsuario escopo, CancellationToken ct = default);
+        Task<IReadOnlyList<AlunoResumoDto>> ListarAlunosAsync(Guid classeId, EscopoUsuario escopo, CancellationToken ct = default);
+        Task MatricularAsync(Guid classeId, Guid alunoId, EscopoUsuario escopo, CancellationToken ct = default);
+        Task DesmatricularAsync(Guid classeId, Guid alunoId, EscopoUsuario escopo, CancellationToken ct = default);
     }
 
     public interface IAulaService
     {
-        Task<IReadOnlyList<AulaDto>> ListarAsync(int? classeId, DateTime? de, DateTime? ate, EscopoUsuario escopo, CancellationToken ct = default);
-        Task<AulaDto> ObterAsync(int id, EscopoUsuario escopo, CancellationToken ct = default);
+        Task<IReadOnlyList<AulaDto>> ListarAsync(Guid? classeId, DateTime? de, DateTime? ate, EscopoUsuario escopo, CancellationToken ct = default);
+        Task<AulaDto> ObterAsync(Guid id, EscopoUsuario escopo, CancellationToken ct = default);
         Task<AulaDto> CriarAsync(AulaRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
-        Task<AulaDto> AtualizarAsync(int id, AulaRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
-        Task DesativarAsync(int id, EscopoUsuario escopo, CancellationToken ct = default);
-        Task<IReadOnlyList<EventoCalendarioDto>> CalendarioAsync(int classeId, int ano, int mes, EscopoUsuario escopo, CancellationToken ct = default);
+        Task<AulaDto> AtualizarAsync(Guid id, AulaRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+        Task DesativarAsync(Guid id, EscopoUsuario escopo, CancellationToken ct = default);
+        Task<IReadOnlyList<EventoCalendarioDto>> CalendarioAsync(Guid classeId, int ano, int mes, EscopoUsuario escopo, CancellationToken ct = default);
     }
 
     public interface IComentarioService
     {
-        Task<IReadOnlyList<ComentarioDto>> ListarDaAulaAsync(int aulaId, EscopoUsuario escopo, CancellationToken ct = default);
-        Task<ComentarioDto> ComentarAulaAsync(int aulaId, ComentarioRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
-        Task RemoverAsync(int comentarioId, EscopoUsuario escopo, CancellationToken ct = default);
+        Task<IReadOnlyList<ComentarioDto>> ListarDaAulaAsync(Guid aulaId, EscopoUsuario escopo, CancellationToken ct = default);
+        Task<ComentarioDto> ComentarAulaAsync(Guid aulaId, ComentarioRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+        Task RemoverAsync(Guid comentarioId, EscopoUsuario escopo, CancellationToken ct = default);
     }
 
     public interface IAlunoService
     {
-        Task<IReadOnlyList<AlunoResumoDto>> ListarAsync(int? classeId, EscopoUsuario escopo, CancellationToken ct = default);
+        Task<IReadOnlyList<AlunoResumoDto>> ListarAsync(Guid? classeId, EscopoUsuario escopo, CancellationToken ct = default);
         Task<AlunoDetalheDto> ObterAsync(Guid alunoId, EscopoUsuario escopo, CancellationToken ct = default);
         Task<IReadOnlyList<ComentarioAlunoDto>> ListarComentariosAsync(Guid alunoId, EscopoUsuario escopo, CancellationToken ct = default);
         Task<ComentarioAlunoDto> ComentarAsync(Guid alunoId, ComentarioRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);

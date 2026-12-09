@@ -14,7 +14,7 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
     public sealed class Classe : BaseEntity
     {
         [Required]
-        public int ProjetoId { get; set; }
+        public Guid ProjetoId { get; set; }
 
         [Required, MaxLength(150)]
         public string Nome { get; set; } = string.Empty;
@@ -41,7 +41,7 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
     public sealed class Matricula : BaseEntity
     {
         [Required]
-        public int ClasseId { get; set; }
+        public Guid ClasseId { get; set; }
 
         [Required]
         public Guid AlunoId { get; set; }

@@ -24,8 +24,8 @@ namespace ClassRoomIntelligence.Api.Controllers
             return CreatedAtAction(nameof(Listar), new { id = criado.Id }, criado);
         }
 
-        [HttpPut("{id:int}")]
-        public async Task<ActionResult<ProjetoDto>> Atualizar(int id, [FromBody] ProjetoRequestDto dto, CancellationToken ct)
+        [HttpPut("{id:guid}")]
+        public async Task<ActionResult<ProjetoDto>> Atualizar(Guid id, [FromBody] ProjetoRequestDto dto, CancellationToken ct)
             => Ok(await _service.AtualizarAsync(id, dto, Escopo, ct));
     }
 
@@ -36,26 +36,26 @@ namespace ClassRoomIntelligence.Api.Controllers
         public ClassesController(IClasseService service) => _service = service;
 
         [HttpGet]
-        public async Task<ActionResult<IReadOnlyList<ClasseDto>>> Listar([FromQuery] int projetoId, CancellationToken ct)
+        public async Task<ActionResult<IReadOnlyList<ClasseDto>>> Listar([FromQuery] Guid projetoId, CancellationToken ct)
             => Ok(await _service.ListarAsync(projetoId, Escopo, ct));
 
         [HttpPost]
         public async Task<ActionResult<ClasseDto>> Criar([FromBody] ClasseRequestDto dto, CancellationToken ct)
             => Ok(await _service.CriarAsync(dto, Escopo, ct));
 
-        [HttpGet("{id:int}/alunos")]
-        public async Task<ActionResult<IReadOnlyList<AlunoResumoDto>>> Alunos(int id, CancellationToken ct)
+        [HttpGet("{id:guid}/alunos")]
+        public async Task<ActionResult<IReadOnlyList<AlunoResumoDto>>> Alunos(Guid id, CancellationToken ct)
             => Ok(await _service.ListarAlunosAsync(id, Escopo, ct));
 
-        [HttpPost("{id:int}/matriculas")]
-        public async Task<IActionResult> Matricular(int id, [FromBody] MatriculaRequestDto dto, CancellationToken ct)
+        [HttpPost("{id:guid}/matriculas")]
+        public async Task<IActionResult> Matricular(Guid id, [FromBody] MatriculaRequestDto dto, CancellationToken ct)
         {
             await _service.MatricularAsync(id, dto.AlunoId, Escopo, ct);
             return NoContent();
         }
 
-        [HttpDelete("{id:int}/matriculas/{alunoId:guid}")]
-        public async Task<IActionResult> Desmatricular(int id, Guid alunoId, CancellationToken ct)
+        [HttpDelete("{id:guid}/matriculas/{alunoId:guid}")]
+        public async Task<IActionResult> Desmatricular(Guid id, Guid alunoId, CancellationToken ct)
         {
             await _service.DesmatricularAsync(id, alunoId, Escopo, ct);
             return NoContent();
@@ -70,11 +70,11 @@ namespace ClassRoomIntelligence.Api.Controllers
 
         [HttpGet]
         public async Task<ActionResult<IReadOnlyList<AulaDto>>> Listar(
-            [FromQuery] int? classeId, [FromQuery] DateTime? de, [FromQuery] DateTime? ate, CancellationToken ct)
+            [FromQuery] Guid? classeId, [FromQuery] DateTime? de, [FromQuery] DateTime? ate, CancellationToken ct)
             => Ok(await _service.ListarAsync(classeId, de, ate, Escopo, ct));
 
-        [HttpGet("{id:int}")]
-        public async Task<ActionResult<AulaDto>> Obter(int id, CancellationToken ct)
+        [HttpGet("{id:guid}")]
+        public async Task<ActionResult<AulaDto>> Obter(Guid id, CancellationToken ct)
             => Ok(await _service.ObterAsync(id, Escopo, ct));
 
         [HttpPost]
@@ -84,12 +84,12 @@ namespace ClassRoomIntelligence.Api.Controllers
             return CreatedAtAction(nameof(Obter), new { id = criada.Id }, criada);
         }
 
-        [HttpPut("{id:int}")]
-        public async Task<ActionResult<AulaDto>> Atualizar(int id, [FromBody] AulaRequestDto dto, CancellationToken ct)
+        [HttpPut("{id:guid}")]
+        public async Task<ActionResult<AulaDto>> Atualizar(Guid id, [FromBody] AulaRequestDto dto, CancellationToken ct)
             => Ok(await _service.AtualizarAsync(id, dto, Escopo, ct));
 
-        [HttpDelete("{id:int}")]
-        public async Task<IActionResult> Desativar(int id, CancellationToken ct)
+        [HttpDelete("{id:guid}")]
+        public async Task<IActionResult> Desativar(Guid id, CancellationToken ct)
         {
             await _service.DesativarAsync(id, Escopo, ct);
             return NoContent();
@@ -97,17 +97,17 @@ namespace ClassRoomIntelligence.Api.Controllers
 
         [HttpGet("calendario")]
         public async Task<ActionResult<IReadOnlyList<EventoCalendarioDto>>> Calendario(
-            [FromQuery] int classeId, [FromQuery] int ano, [FromQuery] int mes, CancellationToken ct)
+            [FromQuery] Guid classeId, [FromQuery] int ano, [FromQuery] int mes, CancellationToken ct)
             => Ok(await _service.CalendarioAsync(classeId, ano, mes, Escopo, ct));
 
-        [HttpGet("{id:int}/comentarios")]
+        [HttpGet("{id:guid}/comentarios")]
         public async Task<ActionResult<IReadOnlyList<ComentarioDto>>> Comentarios(
-            int id, [FromServices] IComentarioService comentarios, CancellationToken ct)
+            Guid id, [FromServices] IComentarioService comentarios, CancellationToken ct)
             => Ok(await comentarios.ListarDaAulaAsync(id, Escopo, ct));
 
-        [HttpPost("{id:int}/comentarios")]
+        [HttpPost("{id:guid}/comentarios")]
         public async Task<ActionResult<ComentarioDto>> Comentar(
-            int id, [FromBody] ComentarioRequestDto dto, [FromServices] IComentarioService comentarios, CancellationToken ct)
+            Guid id, [FromBody] ComentarioRequestDto dto, [FromServices] IComentarioService comentarios, CancellationToken ct)
             => Ok(await comentarios.ComentarAulaAsync(id, dto, Escopo, ct));
     }
 
@@ -117,8 +117,8 @@ namespace ClassRoomIntelligence.Api.Controllers
         private readonly IComentarioService _service;
         public ComentariosController(IComentarioService service) => _service = service;
 
-        [HttpDelete("{id:int}")]
-        public async Task<IActionResult> Remover(int id, CancellationToken ct)
+        [HttpDelete("{id:guid}")]
+        public async Task<IActionResult> Remover(Guid id, CancellationToken ct)
         {
             await _service.RemoverAsync(id, Escopo, ct);
             return NoContent();
@@ -132,7 +132,7 @@ namespace ClassRoomIntelligence.Api.Controllers
         public AlunosController(IAlunoService service) => _service = service;
 
         [HttpGet]
-        public async Task<ActionResult<IReadOnlyList<AlunoResumoDto>>> Listar([FromQuery] int? classeId, CancellationToken ct)
+        public async Task<ActionResult<IReadOnlyList<AlunoResumoDto>>> Listar([FromQuery] Guid? classeId, CancellationToken ct)
             => Ok(await _service.ListarAsync(classeId, Escopo, ct));
 
         // O id do ALUNO e Usuario.Id (GUID): as rotas de pessoa usam {id:guid}.

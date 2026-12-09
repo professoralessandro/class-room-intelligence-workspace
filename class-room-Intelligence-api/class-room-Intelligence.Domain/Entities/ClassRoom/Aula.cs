@@ -42,7 +42,7 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
     public sealed class Aula : BaseEntity
     {
         [Required]
-        public int ClasseId { get; set; }
+        public Guid ClasseId { get; set; }
 
         [Required, MaxLength(200)]
         public string Titulo { get; set; } = string.Empty;
@@ -73,7 +73,7 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
     public sealed class AulaMaterial : BaseEntity
     {
         [Required]
-        public int AulaId { get; set; }
+        public Guid AulaId { get; set; }
 
         [Required]
         public TipoMaterial Tipo { get; set; }
@@ -107,7 +107,7 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
     public sealed class AulaComentario : BaseEntity
     {
         [Required]
-        public int AulaId { get; set; }
+        public Guid AulaId { get; set; }
 
         [Required]
         public Guid AutorId { get; set; }
@@ -130,7 +130,7 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
     public sealed class AulaAluno : BaseEntity
     {
         [Required]
-        public int AulaId { get; set; }
+        public Guid AulaId { get; set; }
 
         [Required]
         public Guid AlunoId { get; set; }

@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { mensagemErro } from '../../core/auth.interceptor';
-import { AlunoDetalhe, AlunoResumo, ComentarioAluno, Visibilidade } from '../../core/models';
+import { AlunoDetalhe, AlunoResumo, ComentarioAluno, Guid, Visibilidade } from '../../core/models';
 
 /**
  * Alunos.
@@ -189,13 +189,13 @@ export class AlunosComponent {
   private readonly api = inject(ApiService);
 
   readonly alunos = signal<AlunoResumo[]>([]);
-  readonly classes = signal<{ id: number; nome: string }[]>([]);
+  readonly classes = signal<{ id: Guid; nome: string }[]>([]);
   readonly carregando = signal(true);
   readonly erro = signal<string | null>(null);
   readonly aviso = signal<string | null>(null);
 
   readonly busca = signal('');
-  readonly classeFiltro = signal<number | null>(null);
+  readonly classeFiltro = signal<Guid | null>(null);
   readonly detalhe = signal<AlunoDetalhe | null>(null);
   readonly comentando = signal(false);
 
@@ -218,7 +218,7 @@ export class AlunosComponent {
   carregarTurmas(): void {
     this.api.listarProjetos().subscribe({
       next: (projetos) => {
-        const acumulado: { id: number; nome: string }[] = [];
+        const acumulado: { id: Guid; nome: string }[] = [];
         projetos.forEach((p) =>
           this.api.listarClasses(p.id).subscribe({
             next: (cs) => {
@@ -241,7 +241,7 @@ export class AlunosComponent {
     });
   }
 
-  filtrarPorTurma(id: number | null): void {
+  filtrarPorTurma(id: Guid | null): void {
     this.classeFiltro.set(id);
     this.carregarAlunos();
   }

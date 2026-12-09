@@ -349,7 +349,7 @@ export class AulasComponent {
    * projeto -- o usuario escolhia a turma errada sem ter como saber.
    */
   readonly classesPorProjeto = computed(() => {
-    const grupos = new Map<number, { projetoId: number; projetoNome: string; classes: Classe[] }>();
+    const grupos = new Map<Guid, { projetoId: Guid; projetoNome: string; classes: Classe[] }>();
     for (const c of this.classes()) {
       const g = grupos.get(c.projetoId) ?? {
         projetoId: c.projetoId,
@@ -367,7 +367,7 @@ export class AulasComponent {
   readonly erro = signal<string | null>(null);
   readonly aviso = signal<string | null>(null);
 
-  readonly classeFiltro = signal<number | null>(null);
+  readonly classeFiltro = signal<Guid | null>(null);
   readonly busca = signal('');
   readonly aulaAberta = signal<Aula | null>(null);
   readonly comentarios = signal<Comentario[]>([]);
@@ -390,7 +390,7 @@ export class AulasComponent {
   readonly erroMaterial = signal<string | null>(null);
 
   readonly form = this.fb.nonNullable.group({
-    classeId: [null as number | null, [Validators.required]],
+    classeId: [null as Guid | null, [Validators.required]],
     titulo: ['', [Validators.required, Validators.maxLength(200)]],
     dataAula: ['', [Validators.required]],
     conteudo: ['', [Validators.required]],
@@ -440,7 +440,7 @@ export class AulasComponent {
     });
   }
 
-  filtrar(id: number | null): void {
+  filtrar(id: Guid | null): void {
     this.classeFiltro.set(id);
     this.aulaAberta.set(null);
     this.carregarAulas();
@@ -500,7 +500,7 @@ export class AulasComponent {
   }
   fecharFormulario(): void { this.drawer.set(false); }
 
-  aoTrocarTurma(id: number | null): void {
+  aoTrocarTurma(id: Guid | null): void {
     this.form.controls.classeId.setValue(id);
     this.alunosDaTurma.set([]);
     if (!id) return;

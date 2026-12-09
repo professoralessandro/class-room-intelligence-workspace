@@ -25,7 +25,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         private readonly ClassRoomDbContext _db;
         public ComentarioService(ClassRoomDbContext db) => _db = db;
 
-        public async Task<IReadOnlyList<ComentarioDto>> ListarDaAulaAsync(int aulaId, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task<IReadOnlyList<ComentarioDto>> ListarDaAulaAsync(Guid aulaId, EscopoUsuario escopo, CancellationToken ct = default)
         {
             var classes = Escopo.ClassesVisiveis(_db, escopo);
             var aulaVisivel = await _db.Aulas.AsNoTracking()
@@ -49,7 +49,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 .ToListAsync(ct);
         }
 
-        public async Task<ComentarioDto> ComentarAulaAsync(int aulaId, ComentarioRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task<ComentarioDto> ComentarAulaAsync(Guid aulaId, ComentarioRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
         {
             var classes = Escopo.ClassesVisiveis(_db, escopo);
             var aulaVisivel = await _db.Aulas.AsNoTracking()
@@ -82,7 +82,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             };
         }
 
-        public async Task RemoverAsync(int comentarioId, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task RemoverAsync(Guid comentarioId, EscopoUsuario escopo, CancellationToken ct = default)
         {
             var c = await _db.AulaComentarios.FirstOrDefaultAsync(x => x.Id == comentarioId && x.Ativo, ct)
                 ?? throw new KeyNotFoundException($"Comentario {comentarioId} nao encontrado.");
@@ -102,7 +102,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         private readonly ClassRoomDbContext _db;
         public AlunoService(ClassRoomDbContext db) => _db = db;
 
-        public async Task<IReadOnlyList<AlunoResumoDto>> ListarAsync(int? classeId, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task<IReadOnlyList<AlunoResumoDto>> ListarAsync(Guid? classeId, EscopoUsuario escopo, CancellationToken ct = default)
         {
             // Area de alunos e do professor/ADMIN. Sem isto o ALUNO listava os
             // colegas de turma com e-mail e telefone (o escopo o deixava ver a

@@ -21,7 +21,7 @@ export interface LoginResponse {
 }
 
 export interface Projeto {
-  id: number;
+  id: Guid;
   nome: string;
   descricao?: string | null;
   ativo: boolean;
@@ -29,8 +29,8 @@ export interface Projeto {
 }
 
 export interface Classe {
-  id: number;
-  projetoId: number;
+  id: Guid;
+  projetoId: Guid;
   nome: string;
   ano?: string | null;
   semestre?: string | null;
@@ -49,7 +49,7 @@ export interface AlunoResumo {
 }
 
 export interface Material {
-  id?: number;
+  id?: Guid;
   tipo: TipoMaterial;
   arquivoFileId?: string | null;
   urlExterna?: string | null;
@@ -59,8 +59,8 @@ export interface Material {
 }
 
 export interface Aula {
-  id: number;
-  classeId: number;
+  id: Guid;
+  classeId: Guid;
   classeNome: string;
   titulo: string;
   conteudo: string;
@@ -72,14 +72,14 @@ export interface Aula {
 }
 
 export interface EventoCalendario {
-  aulaId: number;
+  aulaId: Guid;
   titulo: string;
   dataAula: string;
-  classeId: number;
+  classeId: Guid;
 }
 
 export interface Comentario {
-  id: number;
+  id: Guid;
   autorId: Guid;
   autorNome: string;
   texto: string;

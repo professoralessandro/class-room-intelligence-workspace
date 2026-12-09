@@ -34,7 +34,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             return q;
         }
 
-        public async Task<IReadOnlyList<AulaDto>> ListarAsync(int? classeId, DateTime? de, DateTime? ate, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task<IReadOnlyList<AulaDto>> ListarAsync(Guid? classeId, DateTime? de, DateTime? ate, EscopoUsuario escopo, CancellationToken ct = default)
         {
             var q = Visiveis(escopo);
             if (classeId.HasValue) q = q.Where(a => a.ClasseId == classeId.Value);
@@ -44,7 +44,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             return await Projetar(q.OrderByDescending(a => a.DataAula)).ToListAsync(ct);
         }
 
-        public async Task<AulaDto> ObterAsync(int id, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task<AulaDto> ObterAsync(Guid id, EscopoUsuario escopo, CancellationToken ct = default)
         {
             var dto = await Projetar(Visiveis(escopo).Where(a => a.Id == id)).FirstOrDefaultAsync(ct);
             if (dto is null) throw new KeyNotFoundException($"Aula {id} nao encontrada.");   // -> 404
@@ -57,7 +57,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             return dto;
         }
 
-        private async Task<List<ComentarioDto>> CarregarComentariosAsync(int aulaId, EscopoUsuario escopo, CancellationToken ct)
+        private async Task<List<ComentarioDto>> CarregarComentariosAsync(Guid aulaId, EscopoUsuario escopo, CancellationToken ct)
         {
             var q = _db.AulaComentarios.AsNoTracking().Where(c => c.AulaId == aulaId && c.Ativo);
 
@@ -119,7 +119,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             return await ObterAsync(aula.Id, escopo, ct);
         }
 
-        public async Task<AulaDto> AtualizarAsync(int id, AulaRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task<AulaDto> AtualizarAsync(Guid id, AulaRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
         {
             Escopo.GarantirGestor(escopo);
 
@@ -160,7 +160,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             return await ObterAsync(id, escopo, ct);
         }
 
-        public async Task DesativarAsync(int id, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task DesativarAsync(Guid id, EscopoUsuario escopo, CancellationToken ct = default)
         {
             Escopo.GarantirGestor(escopo);
 
@@ -173,7 +173,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             await _db.SaveChangesAsync(ct);
         }
 
-        public async Task<IReadOnlyList<EventoCalendarioDto>> CalendarioAsync(int classeId, int ano, int mes, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task<IReadOnlyList<EventoCalendarioDto>> CalendarioAsync(Guid classeId, int ano, int mes, EscopoUsuario escopo, CancellationToken ct = default)
         {
             await Escopo.GarantirClasseAsync(_db, classeId, escopo, ct);
 

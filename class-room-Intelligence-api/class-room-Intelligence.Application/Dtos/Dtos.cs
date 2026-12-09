@@ -22,7 +22,7 @@ namespace ClassRoomIntelligence.Application.Dtos
 
     public sealed class ProjetoDto
     {
-        public int Id { get; set; }
+        public Guid Id { get; set; }
         public string Nome { get; set; } = string.Empty;
         public string? Descricao { get; set; }
         public bool Ativo { get; set; }
@@ -35,7 +35,7 @@ namespace ClassRoomIntelligence.Application.Dtos
     public sealed class ClasseRequestDto
     {
         [Required]
-        public int ProjetoId { get; set; }
+        public Guid ProjetoId { get; set; }
 
         [Required, MaxLength(150)]
         public string Nome { get; set; } = string.Empty;
@@ -49,8 +49,8 @@ namespace ClassRoomIntelligence.Application.Dtos
 
     public sealed class ClasseDto
     {
-        public int Id { get; set; }
-        public int ProjetoId { get; set; }
+        public Guid Id { get; set; }
+        public Guid ProjetoId { get; set; }
         public string Nome { get; set; } = string.Empty;
         public string? Ano { get; set; }
         public string? Semestre { get; set; }
@@ -101,7 +101,7 @@ namespace ClassRoomIntelligence.Application.Dtos
 
     public sealed class MaterialDto
     {
-        public int Id { get; set; }
+        public Guid Id { get; set; }
         public TipoMaterial Tipo { get; set; }
         public Guid? ArquivoFileId { get; set; }
         public string? UrlExterna { get; set; }
@@ -113,7 +113,7 @@ namespace ClassRoomIntelligence.Application.Dtos
     public sealed class AulaRequestDto
     {
         [Required]
-        public int ClasseId { get; set; }
+        public Guid ClasseId { get; set; }
 
         [Required, MaxLength(200)]
         public string Titulo { get; set; } = string.Empty;
@@ -132,8 +132,8 @@ namespace ClassRoomIntelligence.Application.Dtos
 
     public sealed class AulaDto
     {
-        public int Id { get; set; }
-        public int ClasseId { get; set; }
+        public Guid Id { get; set; }
+        public Guid ClasseId { get; set; }
         public string ClasseNome { get; set; } = string.Empty;
         public string Titulo { get; set; } = string.Empty;
         public string Conteudo { get; set; } = string.Empty;
@@ -156,10 +156,10 @@ namespace ClassRoomIntelligence.Application.Dtos
 
     public sealed class EventoCalendarioDto
     {
-        public int AulaId { get; set; }
+        public Guid AulaId { get; set; }
         public string Titulo { get; set; } = string.Empty;
         public DateTime DataAula { get; set; }
-        public int ClasseId { get; set; }
+        public Guid ClasseId { get; set; }
     }
 
     // =========================================================================
@@ -180,7 +180,7 @@ namespace ClassRoomIntelligence.Application.Dtos
 
     public sealed class ComentarioDto
     {
-        public int Id { get; set; }
+        public Guid Id { get; set; }
         public Guid AutorId { get; set; }
         public string AutorNome { get; set; } = string.Empty;
         public string Texto { get; set; } = string.Empty;
@@ -190,7 +190,7 @@ namespace ClassRoomIntelligence.Application.Dtos
 
     public sealed class ComentarioAlunoDto
     {
-        public int Id { get; set; }
+        public Guid Id { get; set; }
         public Guid AlunoId { get; set; }
         public Guid AutorId { get; set; }
         public string AutorNome { get; set; } = string.Empty;
@@ -230,7 +230,7 @@ namespace ClassRoomIntelligence.Application.Dtos
     /// <summary>Linha da trilha de auditoria, como o ADMIN a consulta.</summary>
     public sealed class AuditoriaDto
     {
-        public int Id { get; set; }
+        public Guid Id { get; set; }
         public DateTime? Data { get; set; }
         public Guid? UsuarioId { get; set; }
         public string? UsuarioEmail { get; set; }
@@ -239,7 +239,7 @@ namespace ClassRoomIntelligence.Application.Dtos
         public string Caminho { get; set; } = string.Empty;
         public int StatusCode { get; set; }
         public string? Recurso { get; set; }
-        public int? RecursoId { get; set; }
+        public Guid? RecursoId { get; set; }
         public string? Detalhe { get; set; }
         public string? Ip { get; set; }
     }
@@ -257,7 +257,7 @@ namespace ClassRoomIntelligence.Application.Dtos
     public sealed class ConversaResponseDto
     {
         /// <summary>Id do item na outbox (fila de envio).</summary>
-        public int MensagemId { get; set; }
+        public Guid MensagemId { get; set; }
         public Guid AlunoId { get; set; }
         public string AlunoNome { get; set; } = string.Empty;
         public string Telefone { get; set; } = string.Empty;

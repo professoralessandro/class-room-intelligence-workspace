@@ -266,7 +266,7 @@ namespace ClassRoomIntelligence.Tests
 
             var criada = await service.CriarAsync(dto, c.EscopoProfessor);
 
-            Assert.True(criada.Id > 0);
+            Assert.NotEqual(Guid.Empty, criada.Id);
             Assert.True(criada.ParaTurmaInteira);          // lista vazia = turma
             Assert.Equal(2, criada.Materiais.Count);
         }

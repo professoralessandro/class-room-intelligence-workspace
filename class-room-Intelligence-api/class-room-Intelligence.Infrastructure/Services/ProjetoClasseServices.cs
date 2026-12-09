@@ -17,7 +17,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
     internal static class Escopo
     {
         /// <summary>Ids de projeto que o usuario pode ver (ADMIN: todos).</summary>
-        public static IQueryable<int> ProjetosVisiveis(ClassRoomDbContext db, EscopoUsuario e)
+        public static IQueryable<Guid> ProjetosVisiveis(ClassRoomDbContext db, EscopoUsuario e)
         {
             var q = db.Projetos.AsNoTracking().Where(p => p.Ativo);
             if (e.EhAdmin) return q.Select(p => p.Id);
@@ -32,7 +32,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         }
 
         /// <summary>Ids de classe que o usuario pode ver.</summary>
-        public static IQueryable<int> ClassesVisiveis(ClassRoomDbContext db, EscopoUsuario e)
+        public static IQueryable<Guid> ClassesVisiveis(ClassRoomDbContext db, EscopoUsuario e)
         {
             var projetos = ProjetosVisiveis(db, e);
             var q = db.Classes.AsNoTracking().Where(c => c.Ativo && projetos.Contains(c.ProjetoId));
@@ -42,7 +42,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         }
 
         /// <summary>Garante que a classe pertence ao escopo; senao 403.</summary>
-        public static async Task GarantirClasseAsync(ClassRoomDbContext db, int classeId, EscopoUsuario e, CancellationToken ct)
+        public static async Task GarantirClasseAsync(ClassRoomDbContext db, Guid classeId, EscopoUsuario e, CancellationToken ct)
         {
             if (!await ClassesVisiveis(db, e).AnyAsync(id => id == classeId, ct))
                 throw new UnauthorizedAccessException($"Classe {classeId} nao pertence ao usuario.");
@@ -130,7 +130,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             return new ProjetoDto { Id = projeto.Id, Nome = projeto.Nome, Descricao = projeto.Descricao, Ativo = true };
         }
 
-        public async Task<ProjetoDto> AtualizarAsync(int id, ProjetoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task<ProjetoDto> AtualizarAsync(Guid id, ProjetoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
         {
             Escopo.GarantirGestor(escopo);
 
@@ -154,7 +154,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         private readonly ClassRoomDbContext _db;
         public ClasseService(ClassRoomDbContext db) => _db = db;
 
-        public async Task<IReadOnlyList<ClasseDto>> ListarAsync(int projetoId, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task<IReadOnlyList<ClasseDto>> ListarAsync(Guid projetoId, EscopoUsuario escopo, CancellationToken ct = default)
         {
             var projetos = Escopo.ProjetosVisiveis(_db, escopo);
             if (!await projetos.AnyAsync(p => p == projetoId, ct))
@@ -191,7 +191,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             return new ClasseDto { Id = classe.Id, ProjetoId = classe.ProjetoId, Nome = classe.Nome, Ano = classe.Ano, Semestre = classe.Semestre, Ativo = true };
         }
 
-        public async Task<IReadOnlyList<AlunoResumoDto>> ListarAlunosAsync(int classeId, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task<IReadOnlyList<AlunoResumoDto>> ListarAlunosAsync(Guid classeId, EscopoUsuario escopo, CancellationToken ct = default)
         {
             // Escopo sozinho nao basta: o ALUNO enxerga a propria turma e, sem
             // esta checagem, recebia nome/e-mail/telefone dos colegas.
@@ -208,7 +208,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 .ToListAsync(ct);
         }
 
-        public async Task MatricularAsync(int classeId, Guid alunoId, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task MatricularAsync(Guid classeId, Guid alunoId, EscopoUsuario escopo, CancellationToken ct = default)
         {
             Escopo.GarantirGestor(escopo);
             await Escopo.GarantirClasseAsync(_db, classeId, escopo, ct);
@@ -223,7 +223,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             await _db.SaveChangesAsync(ct);
         }
 
-        public async Task DesmatricularAsync(int classeId, Guid alunoId, EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task DesmatricularAsync(Guid classeId, Guid alunoId, EscopoUsuario escopo, CancellationToken ct = default)
         {
             Escopo.GarantirGestor(escopo);
             await Escopo.GarantirClasseAsync(_db, classeId, escopo, ct);
