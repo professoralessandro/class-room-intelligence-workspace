@@ -24,8 +24,17 @@ export interface Projeto {
   id: Guid;
   nome: string;
   descricao?: string | null;
+  /** Preco do curso em reais (null/0 = gratuito). */
+  preco?: number | null;
+  /** fileId da imagem de capa na Storage API. */
+  imagemCapaFileId?: string | null;
+  /** Cor do card em #RRGGBB. */
+  cor?: string | null;
   ativo: boolean;
   quantidadeClasses: number;
+  /** Avaliacao do curso (media das notas das aulas) e quantas avaliacoes. */
+  mediaAvaliacao: number;
+  quantidadeAvaliacoes: number;
 }
 
 export interface Classe {

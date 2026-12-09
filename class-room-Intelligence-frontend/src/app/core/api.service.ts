@@ -31,8 +31,11 @@ export class ApiService {
   listarProjetos() {
     return this.http.get<Projeto[]>(`${base}/projetos`);
   }
-  criarProjeto(nome: string, descricao?: string) {
-    return this.http.post<Projeto>(`${base}/projetos`, { nome, descricao });
+  criarProjeto(payload: { nome: string; descricao?: string; preco?: number | null; imagemCapaFileId?: string | null; cor?: string | null }) {
+    return this.http.post<Projeto>(`${base}/projetos`, payload);
+  }
+  atualizarProjeto(id: Guid, payload: { nome: string; descricao?: string; preco?: number | null; imagemCapaFileId?: string | null; cor?: string | null }) {
+    return this.http.put<Projeto>(`${base}/projetos/${id}`, payload);
   }
 
   // ---------------- Classes ----------------

@@ -1,30 +1,37 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { CurrencyPipe, DecimalPipe, UpperCasePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { mensagemErro } from '../../core/auth.interceptor';
 import { AlunoResumo, Classe, Guid, Projeto, UsuarioCriado } from '../../core/models';
+import { StorageFilesService } from '../../core/storage-files.service';
+
+/** Cores sugeridas para o professor (a gravacao aceita qualquer #RRGGBB). */
+const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED', '#0891B2', '#65A30D'] as const;
 
 /**
- * Projetos.
+ * Projetos = CURSOS.
+ *
+ * O card e a vitrine do curso: capa, cor, preco, descricao e a avaliacao
+ * calculada pelos alunos (media das notas das aulas). O professor configura
+ * tudo; o aluno enxerga como uma oferta de curso.
  *
  * Estrutura do dominio: Projeto -> Classe (turma) -> Matriculas.
- * A tela mostra a lista, abre o painel de turmas e, dentro da turma, permite
- * criar, matricular e desmatricular -- as tres acoes que o backend oferece.
  */
 @Component({
   selector: 'app-projetos',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, CurrencyPipe, DecimalPipe, UpperCasePipe],
   template: `
     <div class="stack">
       <header class="between">
         <div>
           <h1>Projetos</h1>
-          <p class="muted">Cada projeto agrupa as turmas que voce leciona.</p>
+          <p class="muted">Cada projeto e um curso: capa, preco, descricao e a avaliacao dos alunos.</p>
         </div>
         @if (auth.podeGerenciar()) {
-          <button class="btn btn-accent" type="button" (click)="abrir()">+ Novo projeto</button>
+          <button class="btn btn-accent" type="button" (click)="abrir()">+ Novo curso</button>
         }
       </header>
 
@@ -44,19 +51,60 @@ import { AlunoResumo, Classe, Guid, Projeto, UsuarioCriado } from '../../core/mo
       } @else {
         <div class="grid">
           @for (p of projetos(); track p.id) {
-            <article class="card card-hover projeto" [class.selecionado]="projetoSelecionado()?.id === p.id"
+            <article class="card card-hover curso" [class.selecionado]="projetoSelecionado()?.id === p.id"
+                     [style.--cor-curso]="corDoCurso(p)"
                      (click)="selecionar(p)">
-              <div class="between">
-                <span class="badge badge-brand">Projeto</span>
-                <span class="contagem">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
-                  {{ p.quantidadeClasses }} turma(s)
-                </span>
+              <!-- Capa: imagem enviada pelo professor, com gradiente da cor como
+                   fundo para a capa nunca parecer "quebrada". -->
+              <div class="capa" [class.com-imagem]="!!imagemDoCurso(p)"
+                   [style.background-image]="capaFundo(p)">
+                <span class="selo">{{ p.ativo ? 'Curso' : 'Inativo' }}</span>
+                @if (auth.podeGerenciar()) {
+                  <button class="btn btn-ghost btn-sm editar-curso" type="button"
+                          (click)="$event.stopPropagation(); editar(p)" aria-label="Editar curso">✎ Editar</button>
+                }
+                @if (imagemDoCurso(p); as capa) {
+                  <img class="capa-img" [src]="capa" [alt]="'Capa de ' + p.nome"
+                       loading="lazy" (error)="capaFalhou(p)" />
+                } @else {
+                  <!-- Sem capa: as iniciais sobre o gradiente da cor. Uma area
+                       vazia na vitrine parece imagem quebrada. -->
+                  <span class="capa-iniciais" aria-hidden="true">{{ iniciais(p.nome) }}</span>
+                }
               </div>
-              <h3>{{ p.nome }}</h3>
-              <p class="small">{{ p.descricao || 'Sem descricao.' }}</p>
-              <div class="rodape">
-                <span class="muted small">Ver turmas →</span>
+
+              <div class="corpo">
+                <h3>{{ p.nome }}</h3>
+                @if (p.descricao) {
+                  <p class="small descricao">{{ p.descricao }}</p>
+                } @else {
+                  <p class="small descricao sem-descricao">Sem descricao cadastrada.</p>
+                }
+
+                <div class="avaliacao" [attr.aria-label]="'Avaliacao ' + (p.mediaAvaliacao | number:'1.1-1') + ' de 5'">
+                  <!-- Estrelas com preenchimento PARCIAL: 4,5 nao vira 5 cheias.
+                       A camada dourada e recortada na largura da media. -->
+                  <span class="estrelas" aria-hidden="true" [style.--preenchimento]="percentualEstrelas(p.mediaAvaliacao) + '%'">
+                    <span class="estrelas-base">★★★★★</span>
+                    <span class="estrelas-cheias">★★★★★</span>
+                  </span>
+                  @if (p.quantidadeAvaliacoes > 0) {
+                    <strong class="nota">{{ p.mediaAvaliacao | number:'1.1-1' }}</strong>
+                    <span class="muted small">({{ p.quantidadeAvaliacoes }})</span>
+                  } @else {
+                    <span class="muted small">Novo · sem avaliacoes</span>
+                  }
+                </div>
+
+                <div class="rodape">
+                  <span class="preco" [class.gratuito]="!p.preco">
+                    {{ p.preco ? (p.preco | currency:'BRL':'symbol':'1.2-2') : 'Gratuito' }}
+                  </span>
+                  <span class="contagem">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                    {{ p.quantidadeClasses }} turma(s)
+                  </span>
+                </div>
               </div>
             </article>
           }
@@ -162,7 +210,7 @@ import { AlunoResumo, Classe, Guid, Projeto, UsuarioCriado } from '../../core/mo
       <div class="overlay" (click)="fechar()"></div>
       <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="titulo-drawer">
         <div class="between">
-          <h2 id="titulo-drawer">Novo projeto</h2>
+          <h2 id="titulo-drawer">{{ editandoId() ? 'Editar curso' : 'Novo curso' }}</h2>
           <button class="btn btn-ghost btn-sm" type="button" (click)="fechar()" aria-label="Fechar">✕</button>
         </div>
 
@@ -170,7 +218,7 @@ import { AlunoResumo, Classe, Guid, Projeto, UsuarioCriado } from '../../core/mo
           @if (erroForm()) { <div class="alert alert-erro" role="alert">{{ erroForm() }}</div> }
 
           <div class="field">
-            <label for="nome">Nome do projeto</label>
+            <label for="nome">Nome do curso</label>
             <input id="nome" class="input" formControlName="nome" placeholder="Ex.: Reforco de Matematica" />
             @if (form.controls.nome.touched && form.controls.nome.invalid) {
               <span class="erro-campo">Informe um nome (2 a 150 caracteres).</span>
@@ -180,11 +228,56 @@ import { AlunoResumo, Classe, Guid, Projeto, UsuarioCriado } from '../../core/mo
           <div class="field">
             <label for="desc">Descricao</label>
             <textarea id="desc" class="textarea" formControlName="descricao"
-                      placeholder="O que este projeto cobre"></textarea>
+                      placeholder="O que este curso cobre, para quem e o diferencial"></textarea>
           </div>
 
-          <button class="btn btn-primary btn-block" type="submit" [disabled]="salvando()">
-            {{ salvando() ? 'Salvando...' : 'Criar projeto' }}
+          <!-- Capa: upload para a Storage API; guardamos so o fileId (RN07). -->
+          <div class="field">
+            <label for="capa">Imagem de capa</label>
+            <div class="capa-campo" [style.background-image]="previewCapaFundo()">
+              @if (!previewCapaUrl()) { <span class="capa-vazia">Sem capa</span> }
+            </div>
+            <div class="capa-acoes">
+              <label class="btn btn-ghost btn-sm">
+                {{ imagemCapaFileId() ? 'Trocar imagem' : 'Enviar imagem' }}
+                <input id="capa" class="visually-hidden" type="file" accept="image/*"
+                       (change)="enviarCapa($event)" [disabled]="enviandoCapa()" />
+              </label>
+              @if (imagemCapaFileId()) {
+                <button class="btn btn-ghost btn-sm" type="button" (click)="removerCapa()">Remover capa</button>
+              }
+              @if (enviandoCapa()) { <span class="hint">Enviando...</span> }
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="field grow">
+              <label for="preco">Preco (R$)</label>
+              <input id="preco" class="input" type="number" min="0" step="0.01" formControlName="preco"
+                     placeholder="0,00 ou vazio = gratuito" />
+            </div>
+            <div class="field grow">
+              <label for="cor">Cor do card</label>
+              <div class="cor-campo">
+                <input id="cor" class="input" type="color" formControlName="cor" aria-label="Cor do card" />
+                <span class="codigo-cor">{{ form.controls.cor.value | uppercase }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Sugestoes de cor</label>
+            <div class="paleta">
+              @for (c of paleta; track c) {
+                <button class="amostra" type="button" [style.background]="c"
+                        [class.ativa]="form.controls.cor.value.toUpperCase() === c.toUpperCase()"
+                        (click)="form.controls.cor.setValue(c)" [attr.aria-label]="'Cor ' + c"></button>
+              }
+            </div>
+          </div>
+
+          <button class="btn btn-primary btn-block" type="submit" [disabled]="salvando() || enviandoCapa()">
+            {{ salvando() ? 'Salvando...' : editandoId() ? 'Salvar alteracoes' : 'Criar curso' }}
           </button>
         </form>
       </aside>
@@ -224,10 +317,103 @@ import { AlunoResumo, Classe, Guid, Projeto, UsuarioCriado } from '../../core/mo
     }
   `,
   styles: [`
-    .projeto { display: flex; flex-direction: column; gap: .5rem; cursor: pointer; }
-    .projeto.selecionado, .turma.ativa { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
-    .projeto .rodape { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: .75rem; }
+    .curso {
+      display: flex; flex-direction: column; padding: 0; overflow: hidden; cursor: pointer;
+      transition: box-shadow .18s, transform .18s, border-color .18s;
+    }
+    .curso:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+    .curso.selecionado { border-color: var(--cor-curso); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor-curso) 22%, transparent); }
+
+    /* Capa: 16:9 com gradiente da cor do curso. Quando ha imagem, ela cobre a
+       area; o gradiente fica por baixo para nao haver "buraco" se a imagem
+       falhar (a Storage pode estar fora do ar). */
+    .capa {
+      position: relative; aspect-ratio: 16 / 9;
+      background-image: linear-gradient(135deg, var(--cor-curso), color-mix(in srgb, var(--cor-curso) 55%, #0f172a));
+      background-size: cover; background-position: center;
+    }
+    .capa.com-imagem { background-color: var(--cor-curso); }
+    .capa-img {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .capa-iniciais {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      font-size: 2.6rem; font-weight: 900; letter-spacing: .04em; color: rgba(255,255,255,.92);
+      text-shadow: 0 2px 10px rgba(0,0,0,.25);
+    }
+    .sem-descricao { color: var(--ink-3); font-style: italic; }
+    /* Selo e botao ficam ACIMA da capa (z-index). Sem isso a imagem cobre os
+       controles e o clique no "Editar" cai na imagem. */
+    .selo, .editar-curso { z-index: 1; }
+    /* Texto em tinta neutra: na cor do curso, o selo some sobre capas da mesma
+       tonalidade (o "Curso" azul sumia na capa coral). */
+    .selo {
+      position: absolute; left: .75rem; top: .75rem; padding: .2rem .6rem; border-radius: var(--r-full);
+      background: rgba(255,255,255,.92); color: var(--ink); font-size: .72rem; font-weight: 800;
+      letter-spacing: .04em; text-transform: uppercase;
+      box-shadow: 0 1px 3px rgba(15,23,42,.18);
+    }
+    .editar-curso {
+      position: absolute; right: .6rem; top: .6rem; background: rgba(255,255,255,.92);
+      color: var(--ink); font-weight: 700; backdrop-filter: blur(4px);
+    }
+
+    .corpo { display: flex; flex-direction: column; gap: .5rem; padding: 1rem 1.15rem 1.15rem; }
+    .curso h3 { font-size: 1.02rem; line-height: 1.3; }
+    .descricao {
+      margin: 0; color: var(--ink-2);
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+      min-height: 2.6em;
+    }
+    .avaliacao { display: flex; align-items: center; gap: .35rem; }
+    .estrelas {
+      position: relative; display: inline-block; letter-spacing: .04em; font-size: .92rem; line-height: 1;
+      --preenchimento: 0%;
+    }
+    .estrelas-base { color: #e2e8f0; }
+    .estrelas-cheias {
+      position: absolute; left: 0; top: 0; width: var(--preenchimento);
+      overflow: hidden; white-space: nowrap; color: #f59e0b;
+    }
+    .nota { font-size: .86rem; }
+    .rodape {
+      display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+      margin-top: auto; padding-top: .75rem; border-top: 1px solid var(--line);
+    }
+    .preco { font-weight: 800; font-size: 1.05rem; color: var(--cor-curso); }
+    .preco.gratuito { color: #059669; }
     .contagem { display: inline-flex; align-items: center; gap: .3rem; font-size: .78rem; color: var(--ink-3); font-weight: 600; }
+
+    .capa-campo {
+      height: 120px; border-radius: var(--r-md); border: 1px dashed var(--line);
+      background-color: var(--canvas); background-size: cover; background-position: center;
+      display: grid; place-items: center; color: var(--ink-3); font-size: .82rem;
+    }
+    .capa-acoes { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+    /* O input de arquivo nativo exibe rotulos do SISTEMA ("Choose File / No
+       file chosen") -- em ingles e fora do design. Fica invisivel e o botao
+       em portugues dispara o dialogo via <label>. */
+    .visually-hidden {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+    .capa-acoes label.btn { cursor: pointer; }
+
+    .cor-campo { display: flex; align-items: center; gap: .6rem; }
+    .cor-campo input[type=color] {
+      width: 46px; min-width: 46px; height: 40px; padding: .15rem; cursor: pointer; flex: 0 0 46px;
+      border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface);
+    }
+    .codigo-cor {
+      flex: 1 1 auto; min-width: 0; font-size: .82rem; color: var(--ink-3); font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .paleta { display: flex; flex-wrap: wrap; gap: .45rem; }
+    .amostra {
+      width: 28px; height: 28px; border-radius: var(--r-full); border: 2px solid transparent;
+      cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
+    }
+    .amostra.ativa { border-color: #0f172a; }
 
     .turma { cursor: pointer; display: flex; flex-direction: column; gap: .4rem; }
     .turma h3 { font-size: .98rem; }
@@ -241,7 +427,7 @@ import { AlunoResumo, Classe, Guid, Projeto, UsuarioCriado } from '../../core/mo
 
     .overlay { position: fixed; inset: 0; background: rgba(15,23,42,.35); z-index: 40; }
     .drawer {
-      position: fixed; top: 0; right: 0; height: 100vh; width: min(440px, 100%);
+      position: fixed; top: 0; right: 0; height: 100vh; width: min(460px, 100%);
       background: var(--surface); z-index: 50; padding: 1.5rem;
       box-shadow: var(--shadow-lg); overflow-y: auto;
       animation: entrar .18s ease;
@@ -255,6 +441,9 @@ export class ProjetosComponent {
   private readonly api = inject(ApiService);
   private readonly fb = inject(FormBuilder);
   readonly auth = inject(AuthService);
+  readonly storage = inject(StorageFilesService);
+
+  readonly paleta = PALETA;
 
   readonly projetos = signal<Projeto[]>([]);
   readonly turmas = signal<Classe[]>([]);
@@ -269,6 +458,12 @@ export class ProjetosComponent {
   readonly drawer = signal(false);
   readonly salvando = signal(false);
   readonly erroForm = signal<string | null>(null);
+  readonly editandoId = signal<Guid | null>(null);
+  /** fileId da capa em edicao no formulario (null = sem capa). */
+  readonly imagemCapaFileId = signal<string | null>(null);
+  readonly enviandoCapa = signal(false);
+  /** Capas cuja imagem falhou ao carregar: cai para o gradiente da cor. */
+  private readonly capasComErro = signal<ReadonlySet<string>>(new Set());
   readonly projetoSelecionado = signal<Projeto | null>(null);
   readonly turmaSelecionada = signal<Classe | null>(null);
   readonly selecionado = this.projetoSelecionado;
@@ -282,6 +477,9 @@ export class ProjetosComponent {
   readonly form = this.fb.nonNullable.group({
     nome: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(150)]],
     descricao: ['', [Validators.maxLength(1000)]],
+    // O input type=number devolve number|null; 0 e "gratuito", igual a vazio.
+    preco: [null as number | null, [Validators.min(0)]],
+    cor: ['#4F46E5', [Validators.pattern(/^#[0-9A-Fa-f]{6}$/)]],
   });
 
   readonly formTurma = this.fb.nonNullable.group({
@@ -300,22 +498,128 @@ export class ProjetosComponent {
     });
   }
 
-  abrir(): void { this.form.reset({ nome: '', descricao: '' }); this.erroForm.set(null); this.drawer.set(true); }
+  abrir(): void {
+    this.editandoId.set(null);
+    this.imagemCapaFileId.set(null);
+    this.form.reset({ nome: '', descricao: '', preco: null, cor: '#4F46E5' });
+    this.erroForm.set(null);
+    this.drawer.set(true);
+  }
+
+  /** Abre o formulario ja preenchido com a vitrine do curso. */
+  editar(p: Projeto): void {
+    this.editandoId.set(p.id);
+    this.imagemCapaFileId.set(p.imagemCapaFileId ?? null);
+    this.form.reset({
+      nome: p.nome,
+      descricao: p.descricao ?? '',
+      preco: p.preco ?? null,
+      cor: p.cor ?? '#4F46E5',
+    });
+    this.erroForm.set(null);
+    this.drawer.set(true);
+  }
+
   fechar(): void { this.drawer.set(false); }
 
   salvar(): void {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.salvando.set(true);
-    const { nome, descricao } = this.form.getRawValue();
-    this.api.criarProjeto(nome.trim(), descricao?.trim() || undefined).subscribe({
+    this.erroForm.set(null);
+    const { nome, descricao, preco, cor } = this.form.getRawValue();
+    const payload = {
+      nome: nome.trim(),
+      descricao: descricao?.trim() || undefined,
+      // 0 ou vazio = gratuito (null no backend).
+      preco: preco && preco > 0 ? preco : null,
+      imagemCapaFileId: this.imagemCapaFileId(),
+      cor,
+    };
+
+    const id = this.editandoId();
+    const req$ = id ? this.api.atualizarProjeto(id, payload) : this.api.criarProjeto(payload);
+
+    req$.subscribe({
       next: () => {
         this.salvando.set(false);
         this.fechar();
-        this.aviso.set('Projeto criado.');
+        this.aviso.set(id ? 'Curso atualizado.' : 'Curso criado.');
         this.carregar();
       },
       error: (e) => { this.salvando.set(false); this.erroForm.set(mensagemErro(e)); },
     });
+  }
+
+  // ---------------- Vitrine: capa, cor e avaliacao ----------------
+
+  /**
+   * Cor do card; cai para o azul da marca quando o curso nao definiu uma.
+   * Sem cor, a capa de TODOS os cursos ficaria identica na vitrine -- por isso
+   * o padrao varia por curso (deterministico pelo id, sem sortear a cada
+   * re-render).
+   */
+  corDoCurso(p: Projeto): string {
+    if (p.cor) return p.cor;
+    const hash = [...p.id].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 0);
+    return PALETA[hash % PALETA.length];
+  }
+
+  /** Iniciais do curso para a capa sem imagem ("Matematica para o ENEM" -> "ME"). */
+  iniciais(nome: string): string {
+    const partes = (nome || '?').trim().split(/\s+/).filter((x) => x.length > 2);
+    if (partes.length === 0) return (nome || '?').charAt(0).toUpperCase();
+    return (partes[0].charAt(0) + (partes[1]?.charAt(0) ?? '')).toUpperCase();
+  }
+
+  /** URL publica da capa, ou null (cai para o gradiente da cor). */
+  imagemDoCurso(p: Projeto): string | null {
+    if (!p.imagemCapaFileId || this.capasComErro().has(p.imagemCapaFileId)) return null;
+    return this.storage.publicFileUrl(p.imagemCapaFileId);
+  }
+
+  /** `background-image` do card: a capa (se houver) sobre o gradiente da cor. */
+  capaFundo(p: Projeto): string {
+    const imagem = this.imagemDoCurso(p);
+    return imagem ? `url("${imagem}")` : '';
+  }
+
+  capaFalhou(p: Projeto): void {
+    if (!p.imagemCapaFileId) return;
+    this.capasComErro.update((atual) => new Set(atual).add(p.imagemCapaFileId!));
+  }
+
+  /** Preview da capa dentro do formulario. */
+  previewCapaUrl(): string | null {
+    const id = this.imagemCapaFileId();
+    return id ? this.storage.publicFileUrl(id) : null;
+  }
+  previewCapaFundo(): string {
+    const url = this.previewCapaUrl();
+    return url ? `url("${url}")` : '';
+  }
+
+  /** Upload da capa para a Storage API; guarda so o fileId (RN07). */
+  enviarCapa(ev: Event): void {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { this.erroForm.set('Selecione um arquivo de imagem.'); input.value = ''; return; }
+    if (file.size > 5 * 1024 * 1024) { this.erroForm.set('Imagem acima de 5 MB.'); input.value = ''; return; }
+
+    this.enviandoCapa.set(true);
+    this.erroForm.set(null);
+    this.storage.uploadFile(file, file.name, 'Capa do curso').subscribe({
+      next: (ref) => { this.enviandoCapa.set(false); this.imagemCapaFileId.set(ref.id); input.value = ''; },
+      error: (e) => { this.enviandoCapa.set(false); this.erroForm.set(`Falha no upload: ${mensagemErro(e)}`); input.value = ''; },
+    });
+  }
+
+  removerCapa(): void { this.imagemCapaFileId.set(null); }
+
+  /** Percentual de preenchimento da barra de estrelas (0..100). */
+  percentualEstrelas(media: number): number {
+    const m = Math.min(5, Math.max(0, media || 0));
+    return (m / 5) * 100;
   }
 
   selecionar(p: Projeto): void {
