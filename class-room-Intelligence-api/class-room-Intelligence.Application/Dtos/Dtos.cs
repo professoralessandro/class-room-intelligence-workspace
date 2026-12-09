@@ -16,6 +16,18 @@ namespace ClassRoomIntelligence.Application.Dtos
         [MaxLength(1000)]
         public string? Descricao { get; set; }
 
+        /// <summary>Preco do curso em reais. Nulo ou 0 = gratuito.</summary>
+        [Range(0, 999999.99, ErrorMessage = "O preco deve estar entre 0 e 999.999,99.")]
+        public decimal? Preco { get; set; }
+
+        /// <summary>fileId da capa na Storage API (RN07).</summary>
+        [MaxLength(100)]
+        public string? ImagemCapaFileId { get; set; }
+
+        /// <summary>Cor do card em #RRGGBB (o servico valida o formato).</summary>
+        [MaxLength(9)]
+        public string? Cor { get; set; }
+
         // NAO existe ProfessorId aqui de proposito (RN02). O dono vem do token;
         // um campo no DTO seria um IDOR esperando para acontecer.
     }
@@ -25,8 +37,18 @@ namespace ClassRoomIntelligence.Application.Dtos
         public Guid Id { get; set; }
         public string Nome { get; set; } = string.Empty;
         public string? Descricao { get; set; }
+        public decimal? Preco { get; set; }
+        public string? ImagemCapaFileId { get; set; }
+        public string? Cor { get; set; }
         public bool Ativo { get; set; }
         public int QuantidadeClasses { get; set; }
+
+        /// <summary>
+        /// Avaliacao do curso, calculada a partir das notas que os alunos dao nas
+        /// aulas (RN15): media 1..5 e quantas avaliacoes entraram nessa media.
+        /// </summary>
+        public double MediaAvaliacao { get; set; }
+        public int QuantidadeAvaliacoes { get; set; }
     }
 
     // =========================================================================

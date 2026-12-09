@@ -23,6 +23,27 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         [MaxLength(1000)]
         public string? Descricao { get; set; }
 
+        /// <summary>
+        /// Preco do curso em REAIS. Nulo = gratuito. Decimal(10,2): guardar como
+        /// `double` arredondaria centavos (0.1 + 0.2 != 0.3), e preco e dinheiro.
+        /// </summary>
+        [Column(TypeName = "decimal(10,2)")]
+        public decimal? Preco { get; set; }
+
+        /// <summary>
+        /// fileId da imagem de capa na Storage API (RN07). O binario nao passa por
+        /// esta API: o professor envia para a Storage e aqui fica so o id.
+        /// </summary>
+        [MaxLength(100)]
+        public string? ImagemCapaFileId { get; set; }
+
+        /// <summary>
+        /// Cor de destaque do card do curso, em hexadecimal (#RRGGBB). Nula = a
+        /// tela usa a cor padrao. O servico valida o formato antes de gravar.
+        /// </summary>
+        [MaxLength(9)]
+        public string? Cor { get; set; }
+
         /// <summary>Dono do projeto (Usuario.Id GUID). Preenchido do claim, jamais do DTO.</summary>
         public Guid ProfessorId { get; set; }
 

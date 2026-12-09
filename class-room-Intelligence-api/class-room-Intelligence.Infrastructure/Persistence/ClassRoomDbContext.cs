@@ -60,6 +60,8 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
             {
                 e.HasIndex(x => new { x.ProfessorId, x.Nome }).IsUnique();
                 e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                // Preco e dinheiro: decimal(10,2), nunca double.
+                e.Property(x => x.Preco).HasColumnType("decimal(10,2)");
                 e.HasMany(x => x.Classes)
                     .WithOne(x => x.Projeto)
                     .HasForeignKey(x => x.ProjetoId)

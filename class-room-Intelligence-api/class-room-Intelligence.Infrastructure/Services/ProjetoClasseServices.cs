@@ -19,7 +19,13 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         /// <summary>Ids de projeto que o usuario pode ver (ADMIN: todos).</summary>
         public static IQueryable<Guid> ProjetosVisiveis(ClassRoomDbContext db, EscopoUsuario e)
         {
-            var q = db.Projetos.AsNoTracking().Where(p => p.Ativo);
+            // SEM AsNoTracking: No EF Core 10 o modificador de tracking de uma
+            // SUBQUERY e propagado para a consulta externa. Com AsNoTracking
+            // aqui, `FirstOrDefaultAsync(p => visiveis.Contains(p.Id))`
+            // devolvia a entidade DETACHED -- e o SaveChanges da edicao nao
+            // gravava nada (a edicao "sumia"). O no-tracking necessario fica
+            // nos proprios GETs, que projetam o DTO direto.
+            var q = db.Projetos.Where(p => p.Ativo);
             if (e.EhAdmin) return q.Select(p => p.Id);
             if (e.EhProfessor && e.ProfessorId.HasValue)
                 return q.Where(p => p.ProfessorId == e.ProfessorId.Value).Select(p => p.Id);
@@ -35,7 +41,8 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         public static IQueryable<Guid> ClassesVisiveis(ClassRoomDbContext db, EscopoUsuario e)
         {
             var projetos = ProjetosVisiveis(db, e);
-            var q = db.Classes.AsNoTracking().Where(c => c.Ativo && projetos.Contains(c.ProjetoId));
+            // Mesma razao do ProjetosVisiveis: sem AsNoTracking na subquery.
+            var q = db.Classes.Where(c => c.Ativo && projetos.Contains(c.ProjetoId));
             if (e.EhAluno && e.AlunoId.HasValue)
                 q = q.Where(c => c.Matriculas.Any(m => m.AlunoId == e.AlunoId.Value && m.Ativo));
             return q.Select(c => c.Id);
@@ -96,19 +103,40 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         public async Task<IReadOnlyList<ProjetoDto>> ListarAsync(EscopoUsuario escopo, CancellationToken ct = default)
         {
             var visiveis = Escopo.ProjetosVisiveis(_db, escopo);
-            return await _db.Projetos.AsNoTracking()
+            var projetos = _db.Projetos.AsNoTracking()
                 .Where(p => visiveis.Contains(p.Id))
-                .OrderBy(p => p.Nome)
-                .Select(p => new ProjetoDto
-                {
-                    Id = p.Id,
-                    Nome = p.Nome,
-                    Descricao = p.Descricao,
-                    Ativo = p.Ativo,
-                    QuantidadeClasses = p.Classes.Count(c => c.Ativo)
-                })
-                .ToListAsync(ct);
+                .OrderBy(p => p.Nome);
+            return await Projetar(projetos).ToListAsync(ct);
         }
+
+        /// <summary>
+        /// Projecao do curso (vitrine + avaliacao). Fica num helper para a
+        /// listagem e o retorno da EDICAO nunca divergirem.
+        /// </summary>
+        private IQueryable<ProjetoDto> Projetar(IQueryable<Projeto> q) =>
+            q.Select(p => new ProjetoDto
+            {
+                Id = p.Id,
+                Nome = p.Nome,
+                Descricao = p.Descricao,
+                Preco = p.Preco,
+                ImagemCapaFileId = p.ImagemCapaFileId,
+                Cor = p.Cor,
+                Ativo = p.Ativo,
+                QuantidadeClasses = p.Classes.Count(c => c.Ativo),
+                // Avaliacao do curso = notas das aulas ATIVAS do projeto.
+                // Feita num SELECT aninhado para o banco agregar tudo numa
+                // consulta so (sem N+1 por projeto).
+                MediaAvaliacao = _db.AulaProgressos
+                    .Where(ap => ap.Ativo && ap.Nota != null &&
+                                 _db.Aulas.Any(a => a.Id == ap.AulaId && a.Ativo &&
+                                                    _db.Classes.Any(c => c.Id == a.ClasseId && c.ProjetoId == p.Id)))
+                    .Average(ap => (double?)ap.Nota) ?? 0,
+                QuantidadeAvaliacoes = _db.AulaProgressos
+                    .Count(ap => ap.Ativo && ap.Nota != null &&
+                                 _db.Aulas.Any(a => a.Id == ap.AulaId && a.Ativo &&
+                                                    _db.Classes.Any(c => c.Id == a.ClasseId && c.ProjetoId == p.Id)))
+            });
 
         public async Task<ProjetoDto> CriarAsync(ProjetoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
         {
@@ -123,11 +151,19 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             if (await _db.Projetos.AnyAsync(p => p.ProfessorId == professorId && p.Nome == nome && p.Ativo, ct))
                 throw new InvalidOperationException("Ja existe um projeto com este nome.");   // -> 409
 
-            var projeto = new Projeto { Nome = nome, Descricao = dto.Descricao, ProfessorId = professorId };
+            var projeto = new Projeto
+            {
+                Nome = nome,
+                Descricao = dto.Descricao,
+                Preco = dto.Preco,
+                ImagemCapaFileId = Limpar(dto.ImagemCapaFileId),
+                Cor = NormalizarCor(dto.Cor),
+                ProfessorId = professorId
+            };
             _db.Projetos.Add(projeto);
             await _db.SaveChangesAsync(ct);
 
-            return new ProjetoDto { Id = projeto.Id, Nome = projeto.Nome, Descricao = projeto.Descricao, Ativo = true };
+            return MontarDto(projeto, 0, 0);
         }
 
         public async Task<ProjetoDto> AtualizarAsync(Guid id, ProjetoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
@@ -140,10 +176,47 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
             projeto.Nome = dto.Nome.Trim();
             projeto.Descricao = dto.Descricao;
+            // Reenviar o formulario sem mexer na capa nao pode apaga-la: o
+            // cliente manda o MESMO fileId e aqui so substitui quando vier um.
+            projeto.Preco = dto.Preco;
+            projeto.ImagemCapaFileId = Limpar(dto.ImagemCapaFileId);
+            projeto.Cor = NormalizarCor(dto.Cor);
             await _db.SaveChangesAsync(ct);
 
-            return new ProjetoDto { Id = projeto.Id, Nome = projeto.Nome, Descricao = projeto.Descricao, Ativo = projeto.Ativo };
+            // A entidade CONTINUA RASTREADA por este contexto. Um SELECT
+            // AsNoTracking no mesmo contexto devolve o estado anterior (o EF nao
+            // rele linhas que ja tem em memoria) -- por isso os campos da
+            // vitrine sao montados a partir do MESMO objeto que acabou de
+            // gravar, e so a avaliacao (agregado) vem do banco.
+            var avaliacao = await Projetar(_db.Projetos.AsNoTracking().Where(p => p.Id == id))
+                .Select(p => new { p.MediaAvaliacao, p.QuantidadeAvaliacoes })
+                .FirstOrDefaultAsync(ct);
+
+            return MontarDto(projeto, avaliacao?.MediaAvaliacao ?? 0, avaliacao?.QuantidadeAvaliacoes ?? 0);
         }
+
+        private static string? Limpar(string? valor) =>
+            string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
+
+        /// <summary>
+        /// Aceita so #RRGGBB (ou #RRGGBBAA). Gravar string arbitraria permitiria
+        /// a cor virar CSS injetado no style do card.
+        /// </summary>
+        private static string? NormalizarCor(string? cor)
+        {
+            var valor = Limpar(cor);
+            if (valor is null) return null;
+            if (!System.Text.RegularExpressions.Regex.IsMatch(valor, "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"))
+                throw new ArgumentException("Cor deve estar no formato #RRGGBB.");
+            return valor.ToUpperInvariant();
+        }
+
+        private static ProjetoDto MontarDto(Projeto p, double media, int avaliacoes) => new()
+        {
+            Id = p.Id, Nome = p.Nome, Descricao = p.Descricao, Preco = p.Preco,
+            ImagemCapaFileId = p.ImagemCapaFileId, Cor = p.Cor, Ativo = p.Ativo,
+            MediaAvaliacao = media, QuantidadeAvaliacoes = avaliacoes
+        };
     }
 
     // =========================================================================
