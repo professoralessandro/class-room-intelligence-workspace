@@ -456,12 +456,12 @@ import { StorageFilesService } from '../../core/storage-files.service';
     }
     .dia { font-weight: 800; font-size: 1.05rem; line-height: 1; }
     .mes { font-size: .68rem; text-transform: uppercase; font-weight: 700; }
-    .aula.aberta { border-color: #c7d2fe; box-shadow: 0 0 0 3px var(--brand-soft); }
+    .aula.aberta { border-color: var(--brand-line); box-shadow: 0 0 0 3px var(--brand-soft); }
     .detalhe { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 1rem; }
     .conteudo { white-space: pre-wrap; }
 
     .materiais { display: flex; flex-direction: column; gap: .5rem; }
-    .material { display: flex; align-items: center; gap: .7rem; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: var(--r-md); background: #fcfdff; }
+    .material { display: flex; align-items: center; gap: .7rem; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--soft-bg); }
     .tipo { font-size: 1rem; }
 
     /* Preview: thumbnail clicavel do material. */
@@ -478,14 +478,14 @@ import { StorageFilesService } from '../../core/storage-files.service';
       color: #fff; font-size: 1.3rem; text-shadow: 0 1px 4px rgba(0,0,0,.6);
     }
     .acoes-material { gap: .3rem; flex-wrap: wrap; }
-    .pdf { width: 100%; height: 520px; border: 1px solid var(--line); border-radius: var(--r-md); background: #fff; }
+    .pdf { width: 100%; height: 520px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
 
     /* Progresso + estrelas (RN11). */
     .progresso { display: flex; flex-direction: column; gap: .5rem; padding: .8rem; border: 1px dashed var(--line); border-radius: var(--r-md); background: var(--canvas); }
     .concluida-badge { color: #15803d; font-weight: 700; font-size: .9rem; }
     .avaliacao { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
     .estrelas { display: inline-flex; gap: .1rem; }
-    .estrela { background: none; border: 0; cursor: pointer; font-size: 1.7rem; line-height: 1; color: #cbd5e1; padding: 0 .05rem; }
+    .estrela { background: none; border: 0; cursor: pointer; font-size: 1.7rem; line-height: 1; color: var(--star-off); padding: 0 .05rem; }
     .estrela.ativa { color: #f59e0b; }
     .estrela:disabled { cursor: default; }
     .rating-publico { display: flex; align-items: center; gap: .5rem; }
@@ -502,7 +502,7 @@ import { StorageFilesService } from '../../core/storage-files.service';
     .comentarios h4 { font-size: .9rem; margin-bottom: .6rem; }
     .lista-comentarios { list-style: none; margin: 0 0 .8rem; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
     .lista-comentarios li { padding: .6rem .75rem; border-radius: var(--r-md); background: var(--canvas); }
-    .lista-comentarios li.privado { background: var(--danger-soft); border: 1px solid #fecaca; }
+    .lista-comentarios li.privado { background: var(--danger-soft); border: 1px solid var(--danger-line); }
     .novo-comentario { display: flex; flex-direction: column; gap: .5rem; }
     .novo-comentario .textarea { min-height: 68px; }
 

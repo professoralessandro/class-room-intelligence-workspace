@@ -8,6 +8,22 @@
     <meta name="theme-color" content="#4f46e5" />
     <meta name="description" content="Organize projetos, publique aulas e acompanhe cada aluno." />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <script>
+      // CRI-008: aplica o tema ANTES de o Angular montar. Sem isto, quem escolheu
+      // o escuro ve um frame branco no carregamento (o CSS demora a chegar ao
+      // JS). Mesma chave e mesma regra do TemaService: 'claro' | 'escuro' |
+      // 'sistema' (sem valor = sistema). Falha em silencio: o padrao e o claro.
+      (function () {
+        try {
+          var escolha = localStorage.getItem('cri.tema') || 'sistema';
+          var escuro = escolha === 'escuro' ||
+            (escolha === 'sistema' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.theme = escuro ? 'dark' : 'light';
+        } catch (e) {
+          document.documentElement.dataset.theme = 'light';
+        }
+      })();
+    </script>
   </head>
   <body>
     <app-root></app-root>

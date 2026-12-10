@@ -124,26 +124,26 @@ const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab'];
       padding: .35rem; display: flex; flex-direction: column; gap: .2rem;
       cursor: pointer; transition: background .12s;
     }
-    .celula:hover { background: #f8faff; }
+    .celula:hover { background: var(--hover-bg); }
     .celula:nth-child(7n) { border-right: 0; }
-    .celula.fora { background: #fafbfd; cursor: default; }
+    .celula.fora { background: var(--empty-bg); cursor: default; }
     .celula.hoje { background: var(--brand-soft); }
     .celula.selecionada { box-shadow: inset 0 0 0 2px var(--brand); }
     .numero { font-size: .76rem; font-weight: 700; color: var(--ink-2); }
     .celula.hoje .numero { color: var(--brand); }
     .evento {
       font-size: .68rem; padding: .12rem .3rem; border-radius: 4px;
-      background: #eef2ff; color: #3730a3; border: 0; border-left: 3px solid #6366f1;
+      background: var(--brand-soft); color: var(--brand); border: 0; border-left: 3px solid var(--brand);
       font-family: inherit; text-align: left; white-space: nowrap; cursor: pointer;
       overflow: hidden; text-overflow: ellipsis;
     }
-    .evento:hover { background: #e0e7ff; }
+    .evento:hover { background: color-mix(in srgb, var(--brand-soft) 60%, var(--surface)); }
     .mais { font-size: .66rem; color: var(--brand); font-weight: 700; background: none; border: 0; cursor: pointer; padding: 0; text-align: left; }
     .duas-colunas { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
     .lista { list-style: none; margin: .75rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
     .lista li { padding: .6rem .75rem; border: 1px solid var(--line); border-radius: var(--r-md); display: flex; align-items: center; gap: .75rem; }
     .evento-linha { cursor: pointer; }
-    .evento-linha:hover { border-color: var(--brand); background: #f8faff; }
+    .evento-linha:hover { border-color: var(--brand); background: var(--hover-bg); }
     .link { color: var(--brand); font-weight: 600; white-space: nowrap; }
   `],
 })

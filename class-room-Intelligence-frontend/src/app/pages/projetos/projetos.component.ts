@@ -567,7 +567,7 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
     .lista-professores li { display: flex; align-items: center; gap: .45rem; }
 
     .lista-check { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .35rem; }
-    .lista-check li { padding: .45rem .6rem; border: 1px solid var(--line); border-radius: var(--r-md); background: #fcfdff; }
+    .lista-check li { padding: .45rem .6rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--soft-bg); }
     .check { display: flex; align-items: center; gap: .65rem; cursor: pointer; font-size: .88rem; }
     /* Selo e botao ficam ACIMA da capa (z-index). Sem isso a imagem cobre os
        controles e o clique no "Editar" cai na imagem. */
@@ -597,7 +597,7 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
       position: relative; display: inline-block; letter-spacing: .04em; font-size: .92rem; line-height: 1;
       --preenchimento: 0%;
     }
-    .estrelas-base { color: #e2e8f0; }
+    .estrelas-base { color: var(--star-off); }
     .estrelas-cheias {
       position: absolute; left: 0; top: 0; width: var(--preenchimento);
       overflow: hidden; white-space: nowrap; color: #f59e0b;
@@ -655,14 +655,14 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
     .meta-linha { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
     .professor-nome { display: inline-flex; align-items: center; gap: .3rem; font-size: .78rem; }
     .lista-aulas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .4rem; }
-    .lista-aulas li { display: flex; align-items: center; gap: .6rem; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: var(--r-md); background: #fcfdff; }
+    .lista-aulas li { display: flex; align-items: center; gap: .6rem; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--soft-bg); }
     .lista-aulas .data-curta { font-weight: 700; font-size: .76rem; color: var(--brand); white-space: nowrap; }
     .link { color: var(--brand); font-weight: 600; }
 
     .matriculas { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: .75rem; }
     .lista-alunos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .4rem; }
-    .lista-alunos li { display: flex; align-items: center; gap: .7rem; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: var(--r-md); background: #fcfdff; }
-    .avatar { width: 30px; height: 30px; border-radius: var(--r-full); display: grid; place-items: center; background: var(--accent-soft); color: #c2410c; font-weight: 700; font-size: .78rem; flex: 0 0 auto; }
+    .lista-alunos li { display: flex; align-items: center; gap: .7rem; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--soft-bg); }
+    .avatar { width: 30px; height: 30px; border-radius: var(--r-full); display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; font-size: .78rem; flex: 0 0 auto; }
     .matricular { display: flex; gap: .6rem; }
 
     .overlay { position: fixed; inset: 0; background: rgba(15,23,42,.35); z-index: 40; }

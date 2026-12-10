@@ -228,7 +228,7 @@ import { StorageFilesService } from '../../core/storage-files.service';
     .aula-data { display: block; }
     .nota { color: #f59e0b; letter-spacing: .04em; flex: 0 0 auto; }
     .comentarios li { padding: .6rem .75rem; border-radius: var(--r-md); background: var(--canvas); }
-    .comentarios li.privado { background: var(--danger-soft); border: 1px solid #fecaca; }
+    .comentarios li.privado { background: var(--danger-soft); border: 1px solid var(--danger-line); }
     .novo-comentario { display: flex; flex-direction: column; gap: .5rem; margin-top: .75rem; }
     .novo-comentario .textarea { min-height: 64px; }
 

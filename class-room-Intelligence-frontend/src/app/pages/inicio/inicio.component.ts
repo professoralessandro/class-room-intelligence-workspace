@@ -172,7 +172,7 @@ import { Aula, Projeto } from '../../core/models';
 
     .destaque {
       display: flex; align-items: center; gap: 1.25rem;
-      background: linear-gradient(120deg, var(--brand-soft), #fff 70%); border-color: #c7d2fe;
+      background: linear-gradient(120deg, var(--brand-soft), var(--surface) 70%); border-color: var(--brand-line);
     }
     .destaque h2 { font-size: 1.2rem; }
     .destaque-data {
@@ -187,7 +187,7 @@ import { Aula, Projeto } from '../../core/models';
     .lista-aulas li {
       display: flex; align-items: center; gap: .9rem;
       padding: .75rem; border: 1px solid var(--line); border-radius: var(--r-md);
-      background: #fcfdff;
+      background: var(--soft-bg);
     }
     .lista-aulas li strong { display: block; }
     .data {

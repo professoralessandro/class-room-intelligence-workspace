@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/auth.service';
 import { PerfilFotoService } from '../core/perfil-foto.service';
+import { PreferenciaTema, TemaService } from '../core/tema.service';
 
 /**
  * Shell da area logada: sidebar fixa + conteudo.
@@ -92,6 +93,42 @@ import { PerfilFotoService } from '../core/perfil-foto.service';
           </button>
           <span class="topo-titulo">Area do {{ auth.rotuloPerfil().toLowerCase() }}</span>
           <span class="grow"></span>
+
+          <!-- Tema (CRI-008): um botao, tres opcoes. O icone mostra o que esta
+               valendo; o menu deixa voltar a seguir o sistema. -->
+          <div class="tema">
+            <button class="btn btn-ghost btn-sm" type="button" (click)="menuTema.set(!menuTema())"
+                    [attr.aria-expanded]="menuTema()" aria-haspopup="menu"
+                    [attr.aria-label]="tema.ehEscuro() ? 'Tema escuro ativo. Mudar tema' : 'Tema claro ativo. Mudar tema'">
+              @if (tema.ehEscuro()) {
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+              } @else {
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.2M12 19.8V22M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2 12h2.2M19.8 12H22M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"/></svg>
+              }
+              <span class="tema-rotulo">{{ tema.ehEscuro() ? 'Escuro' : 'Claro' }}</span>
+            </button>
+
+            @if (menuTema()) {
+              <div class="tema-menu" role="menu" aria-label="Escolher tema">
+                <button type="button" role="menuitemradio" [attr.aria-checked]="tema.preferencia() === 'claro'"
+                        (click)="escolherTema('claro')">
+                  <span class="tema-ico" aria-hidden="true">☼</span> Claro
+                  @if (tema.preferencia() === 'claro') { <span class="tema-check" aria-hidden="true">✓</span> }
+                </button>
+                <button type="button" role="menuitemradio" [attr.aria-checked]="tema.preferencia() === 'escuro'"
+                        (click)="escolherTema('escuro')">
+                  <span class="tema-ico" aria-hidden="true">☾</span> Escuro
+                  @if (tema.preferencia() === 'escuro') { <span class="tema-check" aria-hidden="true">✓</span> }
+                </button>
+                <button type="button" role="menuitemradio" [attr.aria-checked]="tema.preferencia() === 'sistema'"
+                        (click)="escolherTema('sistema')">
+                  <span class="tema-ico" aria-hidden="true">◐</span> Sistema (automatico)
+                  @if (tema.preferencia() === 'sistema') { <span class="tema-check" aria-hidden="true">✓</span> }
+                </button>
+              </div>
+            }
+          </div>
+
           <span class="topo-data">{{ hoje }}</span>
         </header>
 
@@ -161,6 +198,24 @@ import { PerfilFotoService } from '../core/perfil-foto.service';
     .topo-data { font-size: .8rem; color: var(--ink-3); }
     .menu-btn { display: none; }
 
+    /* Seletor de tema: botao + menu pequeno. Fecha ao escolher. */
+    .tema { position: relative; display: inline-flex; }
+    .tema-menu {
+      position: absolute; right: 0; top: calc(100% + .4rem); z-index: 20;
+      min-width: 210px; padding: .35rem; display: flex; flex-direction: column; gap: .1rem;
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md);
+      box-shadow: var(--shadow-lg);
+    }
+    .tema-menu button {
+      display: flex; align-items: center; gap: .55rem; width: 100%;
+      padding: .5rem .6rem; border: 0; border-radius: var(--r-sm); background: transparent;
+      color: var(--ink-2); font: inherit; font-size: .86rem; text-align: left; cursor: pointer;
+    }
+    .tema-menu button:hover { background: var(--canvas); color: var(--ink); }
+    .tema-menu button[aria-checked='true'] { color: var(--brand); font-weight: 600; }
+    .tema-ico { width: 1.1rem; text-align: center; }
+    .tema-check { margin-left: auto; color: var(--brand); font-weight: 800; }
+
     .pagina { padding: 1.75rem 1.5rem 3rem; max-width: 1180px; width: 100%; margin: 0 auto; }
 
     .scrim { display: none; }
@@ -176,15 +231,35 @@ import { PerfilFotoService } from '../core/perfil-foto.service';
       .menu-btn { display: inline-flex; }
       .pagina { padding: 1rem 1rem 2.5rem; }
       .topo-data { display: none; }
+      .tema-rotulo { display: none; }   /* so o icone no celular */
     }
   `],
 })
 export class ShellComponent {
   readonly auth = inject(AuthService);
   readonly perfilFoto = inject(PerfilFotoService);
+  readonly tema = inject(TemaService);
   readonly menuAberto = signal(false);
+  readonly menuTema = signal(false);
 
-  constructor() { this.perfilFoto.carregar(); }
+  constructor() {
+    this.perfilFoto.carregar();
+
+    // Fecha o menu de tema com Esc ou clique fora -- o mesmo padrao do menu
+    // lateral. Sem isto o menu ficaria aberto por cima do conteudo.
+    document.addEventListener('click', (e) => {
+      const alvo = e.target as HTMLElement;
+      if (!alvo.closest('.tema')) this.menuTema.set(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.menuTema.set(false);
+    });
+  }
+
+  escolherTema(preferencia: PreferenciaTema): void {
+    this.tema.definir(preferencia);
+    this.menuTema.set(false);
+  }
 
   readonly inicial = computed(() => (this.auth.nome() || '?').charAt(0).toUpperCase());
   readonly hoje = new Date().toLocaleDateString('pt-BR', {

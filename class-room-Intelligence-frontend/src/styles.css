@@ -23,6 +23,14 @@
   --warn-soft: #fffbeb;
   --danger: #dc2626;
   --danger-soft: #fef2f2;
+  --danger-line: #fecaca;
+  --danger-soft-hover: #fee2e2;
+  --danger-ink: #991b1b;
+  --ok-line: #a7f3d0;
+  --ok-ink: #065f46;
+  --brand-line: #c7d2fe;
+  --brand-ink: #3730a3;
+  --accent-ink: #c2410c;
 
   --ink: #0f172a;
   --ink-2: #475569;
@@ -41,6 +49,26 @@
   --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.08);
   --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.12);
 
+  /* --- Cores SEMANTICAS (funcionam no claro e no escuro) -------------------
+     Templates usam estas, nunca #fff/#f8faff soltos: no tema escuro uma cor
+     fixa clara vira "buraco" na tela. */
+  --input-bg: var(--surface);
+  --soft-bg: #fcfdff;          /* linhas de lista, item levemente destacado */
+  --hover-bg: #f8faff;         /* hover de celula/linha */
+  --empty-bg: #fbfcfe;         /* estado vazio */
+  --neutral-bg: #f1f5f9;       /* badge neutro, avatar */
+  --skeleton-bg: #eef1f6;
+  --skeleton-bg-2: #f6f8fb;
+  --scroll-thumb: #d5d9e4;
+  --scroll-thumb-hover: #c0c6d4;
+  --star-off: #e2e8f0;
+  --card-hover-border: #d6d9e4;
+
+  /* lado escuro da capa do curso (gradiente) */
+  --capa-shadow: #0f172a;
+
+  color-scheme: light;
+
   --sidebar: 248px;
 
   font-family:
@@ -52,6 +80,72 @@
     sans-serif;
   color: var(--ink);
   background: var(--canvas);
+}
+
+/* ============================================================================
+   TEMA ESCURO (CRI-008)
+   ============================================================================
+   Os componentes NAO sabem que existe tema: eles leem os mesmos tokens. Aqui
+   so trocamos os valores. `html[data-theme="dark"]` e escrito pelo TemaService
+   (e, antes do Angular montar, por um script inline no index.html -- sem isso
+   a tela "pisca" branca no primeiro frame).
+
+   Ajustes que nao sao simples troca de cinza:
+   - o violeta da marca clareia (sobre fundo escuro o #4f46e5 fica sem contraste);
+   - os "soft" (badge/alerta) viram tons ESCUROS da mesma familia, e o TEXTO do
+     badge passa a ser um tom claro -- o padrao trocava fundo e deixava o texto
+     escuro sobre escuro;
+   - as sombras ficam mais profundas e pretas: sombra clara no escuro some.
+   ============================================================================ */
+html[data-theme='dark'] {
+  color-scheme: dark;
+
+  --brand: #818cf8;
+  --brand-dark: #a5b4fc;
+  --brand-soft: #1e1b4b;
+  --accent: #fb923c;
+  --accent-soft: #2a1a0e;
+
+  --ok: #34d399;
+  --ok-soft: #052e23;
+  --warn: #fbbf24;
+  --warn-soft: #2a2008;
+  --danger: #f87171;
+  --danger-soft: #2a0f12;
+  --danger-line: #5b1f26;
+  --danger-soft-hover: #3a161b;
+  --danger-ink: #fca5a5;
+  --ok-line: #14523f;
+  --ok-ink: #6ee7b7;
+  --brand-line: #3730a3;
+  --brand-ink: #c7d2fe;
+  --accent-ink: #fdba74;
+
+  --ink: #e7e9f2;
+  --ink-2: #b3b8c9;
+  --ink-3: #7d839a;
+
+  --surface: #161a25;
+  --canvas: #0e1117;
+  --line: #262c3a;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
+
+  --input-bg: #10141d;
+  --soft-bg: #1a1f2c;
+  --hover-bg: #1f2636;
+  --empty-bg: #12151e;
+  --neutral-bg: #232938;
+  --skeleton-bg: #1d2230;
+  --skeleton-bg-2: #2a3040;
+  --scroll-thumb: #333a4a;
+  --scroll-thumb-hover: #414a5e;
+  --star-off: #3a4152;
+  --card-hover-border: #3a4254;
+
+  --capa-shadow: #000000;
 }
 
 * {
@@ -78,13 +172,13 @@ body {
   height: 10px;
 }
 *::-webkit-scrollbar-thumb {
-  background: #d5d9e4;
+  background: var(--scroll-thumb);
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 *::-webkit-scrollbar-thumb:hover {
-  background: #c0c6d4;
+  background: var(--scroll-thumb-hover);
   background-clip: content-box;
 }
 
@@ -181,10 +275,10 @@ a:hover {
 .btn-danger {
   background: var(--danger-soft);
   color: var(--danger);
-  border-color: #fecaca;
+  border-color: var(--danger-line);
 }
 .btn-danger:hover:not(:disabled) {
-  background: #fee2e2;
+  background: var(--danger-soft-hover);
 }
 
 .btn-sm {
@@ -223,7 +317,7 @@ a:hover {
   padding: 0.625rem 0.75rem;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
-  background: var(--surface);
+  background: var(--input-bg);
   color: var(--ink);
   font: inherit;
   font-size: 0.93rem;
@@ -244,6 +338,12 @@ a:hover {
 }
 .input[aria-invalid='true'] {
   border-color: var(--danger);
+}
+
+/* Select nativo: no escuro a lista de opcoes tambem precisa acompanhar. */
+option {
+  background: var(--surface);
+  color: var(--ink);
 }
 
 .hint {
@@ -272,7 +372,7 @@ a:hover {
 .card-hover:hover {
   box-shadow: var(--shadow-md);
   transform: translateY(-2px);
-  border-color: #d6d9e4;
+  border-color: var(--card-hover-border);
 }
 
 /* ----------------------------- Badges ----------------------------------- */
@@ -293,7 +393,7 @@ a:hover {
 }
 .badge-accent {
   background: var(--accent-soft);
-  color: #c2410c;
+  color: var(--accent-ink);
 }
 .badge-ok {
   background: var(--ok-soft);
@@ -308,7 +408,7 @@ a:hover {
   color: var(--danger);
 }
 .badge-neutral {
-  background: #f1f5f9;
+  background: var(--neutral-bg);
   color: var(--ink-2);
 }
 
@@ -374,18 +474,18 @@ a:hover {
 }
 .alert-erro {
   background: var(--danger-soft);
-  border-color: #fecaca;
-  color: #991b1b;
+  border-color: var(--danger-line);
+  color: var(--danger-ink);
 }
 .alert-ok {
   background: var(--ok-soft);
-  border-color: #a7f3d0;
-  color: #065f46;
+  border-color: var(--ok-line);
+  color: var(--ok-ink);
 }
 .alert-info {
   background: var(--brand-soft);
-  border-color: #c7d2fe;
-  color: #3730a3;
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 /* ----------------------------- Estado vazio ------------------------------ */
@@ -395,7 +495,7 @@ a:hover {
   color: var(--ink-3);
   border: 1px dashed var(--line);
   border-radius: var(--r-lg);
-  background: #fbfcfe;
+  background: var(--empty-bg);
 }
 .vazio strong {
   display: block;
@@ -405,7 +505,7 @@ a:hover {
 
 /* ----------------------------- Skeleton ---------------------------------- */
 .skeleton {
-  background: linear-gradient(90deg, #eef1f6 25%, #f6f8fb 37%, #eef1f6 63%);
+  background: linear-gradient(90deg, var(--skeleton-bg) 25%, var(--skeleton-bg-2) 37%, var(--skeleton-bg) 63%);
   background-size: 400% 100%;
   animation: shimmer 1.2s ease-in-out infinite;
   border-radius: var(--r-md);
