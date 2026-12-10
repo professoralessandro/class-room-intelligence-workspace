@@ -27,6 +27,7 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
         public DbSet<Matricula> Matriculas => Set<Matricula>();
         public DbSet<AlunoProjeto> AlunoProjetos => Set<AlunoProjeto>();
         public DbSet<ProjetoProfessor> ProjetoProfessores => Set<ProjetoProfessor>();
+        public DbSet<AulaProfessor> AulaProfessores => Set<AulaProfessor>();
         public DbSet<Aula> Aulas => Set<Aula>();
         public DbSet<AulaMaterial> AulaMateriais => Set<AulaMaterial>();
         public DbSet<AulaComentario> AulaComentarios => Set<AulaComentario>();
@@ -148,6 +149,21 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
                 e.HasOne(x => x.Classe)
                     .WithMany(x => x.Aulas)
                     .HasForeignKey(x => x.ClasseId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<AulaProfessor>(e =>
+            {
+                // Um professor so figura uma vez por aula.
+                e.HasIndex(x => new { x.AulaId, x.ProfessorId }).IsUnique();
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                e.HasOne(x => x.Aula)
+                    .WithMany(x => x.Professores)
+                    .HasForeignKey(x => x.AulaId)
+                    .OnDelete(DeleteBehavior.Cascade);   // vinculo de professor morre com a aula
+                e.HasOne<Usuario>()
+                    .WithMany()
+                    .HasForeignKey(x => x.ProfessorId)
                     .OnDelete(DeleteBehavior.Restrict);
             });
 

@@ -82,6 +82,13 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         /// <summary>Dono do projeto (Usuario.Id GUID). Preenchido do claim, jamais do DTO.</summary>
         public Guid ProfessorId { get; set; }
 
+        /// <summary>
+        /// Professor RESPONSAVEL pelo curso (Usuario.Id). Normalmente e o dono;
+        /// o ADMIN pode apontar outra pessoa da equipe como responsavel sem
+        /// transferir a propriedade. Nulo = o dono responde (retrocompativel).
+        /// </summary>
+        public Guid? ResponsavelProfessorId { get; set; }
+
         public bool Ativo { get; set; } = true;
 
         /// <summary>
@@ -145,6 +152,25 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         public Guid ProfessorId { get; set; }
 
         public Projeto? Projeto { get; set; }
+    }
+
+    /// <summary>
+    /// Professor de UMA aula. O curso tem a sua equipe (dono + co-atuantes); a
+    /// aula pode ter um recorte DELA -- turma A com o professor X, turma B com o
+    /// Y, convidado so numa aula. Invariante (no servico): todo professor da aula
+    /// pertence a equipe do curso. Lista vazia = a aula segue a equipe do curso
+    /// (aula antiga, sem autores explicitos).
+    /// </summary>
+    [Table("AulaProfessores", Schema = "ESCOLA")]
+    public sealed class AulaProfessor : BaseEntity
+    {
+        [Required]
+        public Guid AulaId { get; set; }
+
+        [Required]
+        public Guid ProfessorId { get; set; }
+
+        public Aula? Aula { get; set; }
     }
 
     /// <summary>

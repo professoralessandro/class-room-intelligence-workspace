@@ -48,6 +48,12 @@ namespace ClassRoomIntelligence.Application.Dtos
         public DateTime? DataFim { get; set; }
 
         /// <summary>
+        /// Professor RESPONSAVEL pelo curso (Usuario.Id). Pertence a equipe. Nulo =
+        /// o dono e o responsavel.
+        /// </summary>
+        public Guid? ResponsavelId { get; set; }
+
+        /// <summary>
         /// Professores CO-ATUANTES alem do dono (Usuario.Id). O dono NAO vai nesta
         /// lista -- ele e o ProfessorId do curso e entra na vitrine automaticamente.
         /// So o ADMIN troca esta lista (o professor nao se auto-promove).
@@ -68,6 +74,12 @@ namespace ClassRoomIntelligence.Application.Dtos
 
         /// <summary>True quando e o dono do curso (o primeiro nome exibido).</summary>
         public bool Principal { get; set; }
+
+        /// <summary>
+        /// True para o professor RESPONSAVEL pelo curso hoje (nao necessariamente
+        /// o dono). Usado no detalhe do curso e na aula.
+        /// </summary>
+        public bool Responsavel { get; set; }
     }
 
     public sealed class ProjetoDto
@@ -95,6 +107,9 @@ namespace ClassRoomIntelligence.Application.Dtos
         /// <summary>Inicio e fim do curso (nulos = periodo nao informado).</summary>
         public DateTime? DataInicio { get; set; }
         public DateTime? DataFim { get; set; }
+
+        /// <summary>Professor responsavel (o dono quando nulo).</summary>
+        public Guid? ResponsavelId { get; set; }
 
         /// <summary>Dono primeiro, depois os co-atuantes em ordem de nome.</summary>
         public List<ProfessorResumoDto> Professores { get; set; } = new();
@@ -222,6 +237,12 @@ namespace ClassRoomIntelligence.Application.Dtos
         /// <summary>Data de estreia quando <see cref="EstreiaImediata"/> e false.</summary>
         public DateTime? DataEstreia { get; set; }
 
+        /// <summary>
+        /// Professores que dao ESTA aula (Usuario.Id). Precisam pertencer a equipe
+        /// do curso (dono/co-atuantes/responsavel). Vazio = vale a equipe do curso.
+        /// </summary>
+        public List<Guid> ProfessorIds { get; set; } = new();
+
         /// <summary>Vazio = turma inteira (RN05). Usuario.Id (GUID) de cada aluno.</summary>
         public List<Guid> AlunosDestinatarios { get; set; } = new();
 
@@ -233,6 +254,10 @@ namespace ClassRoomIntelligence.Application.Dtos
         public Guid Id { get; set; }
         public Guid ClasseId { get; set; }
         public string ClasseNome { get; set; } = string.Empty;
+        /// <summary>Curso da turma -- contexto para o calendario/lista.</summary>
+        public Guid ProjetoId { get; set; }
+        public string ProjetoNome { get; set; } = string.Empty;
+        public string? ProjetoCor { get; set; }
         public string Titulo { get; set; } = string.Empty;
         public string Conteudo { get; set; } = string.Empty;
         public DateTime DataAula { get; set; }
@@ -243,6 +268,13 @@ namespace ClassRoomIntelligence.Application.Dtos
         public bool Ativo { get; set; }
         public bool ParaTurmaInteira { get; set; }
         public List<Guid> AlunosDestinatarios { get; set; } = new();
+
+        /// <summary>
+        /// Professores da aula (dono/co-atuantes/responsavel, como o curso). Vazio =
+        /// a aula nao tem autores explicitos e vale a equipe do curso.
+        /// </summary>
+        public List<ProfessorResumoDto> Professores { get; set; } = new();
+
         public List<MaterialDto> Materiais { get; set; } = new();
 
         /// <summary>
@@ -300,6 +332,16 @@ namespace ClassRoomIntelligence.Application.Dtos
         public string Titulo { get; set; } = string.Empty;
         public DateTime DataAula { get; set; }
         public Guid ClasseId { get; set; }
+
+        // Contexto para o calendario nao precisar abrir a aula para saber o que e.
+        public string ClasseNome { get; set; } = string.Empty;
+        public Guid ProjetoId { get; set; }
+        public string ProjetoNome { get; set; } = string.Empty;
+        public string? ProjetoCor { get; set; }
+        public decimal? CargaHoraria { get; set; }
+        public int QuantidadeMateriais { get; set; }
+        public List<string> Professores { get; set; } = new();
+        public bool ParaTurmaInteira { get; set; }
     }
 
     // =========================================================================

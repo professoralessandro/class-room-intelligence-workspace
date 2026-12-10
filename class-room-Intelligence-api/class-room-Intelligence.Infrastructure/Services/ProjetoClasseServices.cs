@@ -146,6 +146,17 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 .Select(u => new ProfessorResumoDto { Id = u.Id, Nome = u.Nome, Email = u.Email, FotoFileId = u.FotoFileId })
                 .ToListAsync(ct);
 
+            // Responsaveis: so quem nao e o dono precisa ser buscado.
+            var responsaveisIds = projetos
+                .Where(p => p.ResponsavelId.HasValue && p.ResponsavelId != p.ProfessorId)
+                .Select(p => p.ResponsavelId!.Value).Distinct().ToList();
+            var responsaveis = responsaveisIds.Count == 0
+                ? new List<ProfessorResumoDto>()
+                : await _db.Usuarios.AsNoTracking()
+                    .Where(u => responsaveisIds.Contains(u.Id))
+                    .Select(u => new ProfessorResumoDto { Id = u.Id, Nome = u.Nome, Email = u.Email, FotoFileId = u.FotoFileId })
+                    .ToListAsync(ct);
+
             // Co-atuantes (o dono nao tem linha aqui).
             var coautores = await _db.ProjetoProfessores.AsNoTracking()
                 .Where(pp => ids.Contains(pp.ProjetoId))
@@ -155,15 +166,35 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
             foreach (var projeto in projetos)
             {
+                var responsavelId = projeto.ResponsavelId ?? projeto.ProfessorId;
+
+                // 1) DONO primeiro e marcado Principal.
                 var dono = pessoas.FirstOrDefault(u => u.Id == projeto.ProfessorId);
                 if (dono is not null)
                 {
                     dono.Principal = true;
+                    dono.Responsavel = projeto.ProfessorId == responsavelId;
                     projeto.Professores.Add(dono);
                 }
 
+                // 2) RESPONSAVEL, se nao for o dono (uma vez so).
+                if (responsavelId != projeto.ProfessorId)
+                {
+                    var resp = responsaveis.FirstOrDefault(u => u.Id == responsavelId)
+                        ?? coautores.Where(c => c.ProjetoId == projeto.Id && c.Id == responsavelId)
+                            .Select(c => new ProfessorResumoDto { Id = c.Id, Nome = c.Nome, Email = c.Email, FotoFileId = c.FotoFileId })
+                            .FirstOrDefault();
+                    if (resp is not null)
+                    {
+                        resp.Responsavel = true;
+                        projeto.Professores.Add(resp);
+                    }
+                }
+
+                // 3) Os DEMAIS co-atuantes, sem repetir quem ja entrou.
+                var jaIncluidos = projeto.Professores.Select(p => p.Id).ToHashSet();
                 projeto.Professores.AddRange(coautores
-                    .Where(c => c.ProjetoId == projeto.Id)
+                    .Where(c => c.ProjetoId == projeto.Id && !jaIncluidos.Contains(c.Id))
                     .OrderBy(c => c.Nome)
                     .Select(c => new ProfessorResumoDto
                     {
@@ -212,12 +243,11 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                     .Where(a => a.Ativo && a.CargaHoraria != null &&
                                 _db.Classes.Any(c => c.Id == a.ClasseId && c.ProjetoId == p.Id))
                     .Sum(a => a.CargaHoraria) ?? 0,
-                // O DONO NAO sai daqui: o EF rastreia este DTO e, quando ele e
-                // alterado FORA do materializador (o Add em
-                // PreencherProfessoresAsync), o estado anterior do fixup vence e
-                // o principal some / duplica. O dono e anexado em
-                // PreencherProfessoresAsync, como os co-atuantes.
-                ProfessorId = p.ProfessorId
+                // O dono e o responsavel NAO saem daqui: o EF rastreia este DTO
+                // e alterar fora do materializador (o Add em
+                // PreencherProfessoresAsync) perde o valor. Sao anexados la.
+                ProfessorId = p.ProfessorId,
+                ResponsavelId = p.ResponsavelProfessorId ?? p.ProfessorId
             });
 
         public async Task<ProjetoDto> CriarAsync(ProjetoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
@@ -258,6 +288,15 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 var ids = await ResolverProfessoresAsync(dto.ProfessorIds, projeto.Id, ct);
                 foreach (var id in ids)
                     _db.ProjetoProfessores.Add(new ProjetoProfessor { ProjetoId = projeto.Id, ProfessorId = id });
+
+                // Responsavel: precisa estar na equipe (dono + co-atuantes).
+                projeto.ResponsavelProfessorId = ResolverResponsavel(dto.ResponsavelId, professorId, ids);
+                await _db.SaveChangesAsync(ct);
+            }
+            else if (escopo.EhAdmin && dto.ResponsavelId.HasValue)
+            {
+                // Sem co-atuantes, so o dono pode ser responsavel.
+                projeto.ResponsavelProfessorId = ResolverResponsavel(dto.ResponsavelId, professorId, new List<Guid>());
                 await _db.SaveChangesAsync(ct);
             }
 
@@ -296,6 +335,11 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 _db.ProjetoProfessores.RemoveRange(atuais);
                 foreach (var professorId in ids)
                     _db.ProjetoProfessores.Add(new ProjetoProfessor { ProjetoId = projeto.Id, ProfessorId = professorId });
+
+                // O responsavel e resolvido DEPOIS da equipe nova: trocar a equipe
+                // pode remover quem era responsavel (cai para o dono).
+                projeto.ResponsavelProfessorId = ResolverResponsavel(
+                    dto.ResponsavelId, projeto.ProfessorId, ids);
             }
 
             await _db.SaveChangesAsync(ct);
@@ -370,6 +414,20 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             // Conhecidas primeiro (a ordem do elenco), depois as inventadas;
             // o formulario mostra na mesma ordem em que o dominio pensa.
             return lista;
+        }
+
+        /// <summary>
+        /// Valida o responsavel: precisa estar na equipe do curso (dono ou
+        /// co-atuante). Nulo = o dono responde. Devolve o id efetivo (o dono quando
+        /// o responsavel e ele, para nao gravar redundancia).
+        /// </summary>
+        private static Guid? ResolverResponsavel(Guid? pedido, Guid donoId, List<Guid> coatuantes)
+        {
+            if (!pedido.HasValue || pedido.Value == donoId) return null;
+            if (coatuantes.Contains(pedido.Value)) return pedido.Value;
+            // A autoridade e a EQUIPE que acaba de ser definida -- nao "alguma
+            // linha de ProjetoProfessores", que aceitaria professor de outro curso.
+            throw new ArgumentException("O professor responsavel precisa pertencer a equipe do curso.");
         }
 
         private static decimal? ValidarCarga(decimal? carga, decimal maximo, string alvo)

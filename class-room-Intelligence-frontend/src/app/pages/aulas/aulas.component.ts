@@ -1,12 +1,13 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { mensagemErro } from '../../core/auth.interceptor';
-import { Aula, Classe, Comentario, Guid, Material, ProgressoAula, Projeto, TipoMaterial, Visibilidade } from '../../core/models';
+import { Aula, Classe, Comentario, Guid, Material, ProfessorResumo, ProgressoAula, Projeto, TipoMaterial, Visibilidade } from '../../core/models';
 import { rotuloStatus, statusDaAula } from '../../core/aula-status';
 import { PerfilFotoService } from '../../core/perfil-foto.service';
 import { StorageFilesService } from '../../core/storage-files.service';
@@ -95,7 +96,7 @@ import { StorageFilesService } from '../../core/storage-files.service';
       } @else {
         <div class="stack">
           @for (a of visiveis(); track a.id) {
-            <article class="card aula" [class.aberta]="aulaAberta()?.id === a.id">
+            <article class="card aula" [class.aberta]="aulaAberta()?.id === a.id" [id]="'aula-' + a.id">
               <div class="between">
                 <div class="row">
                   <div class="data">
@@ -105,6 +106,9 @@ import { StorageFilesService } from '../../core/storage-files.service';
                   <div>
                     <h3>{{ a.titulo }}</h3>
                     <span class="muted small">{{ a.classeNome }} · {{ a.materiais.length }} material(is)@if (a.cargaHoraria) { · {{ a.cargaHoraria | number:'1.0-1' }}h }@if (!a.estreiaImediata && a.dataEstreia) { · estreia {{ a.dataEstreia.slice(0, 10) }} }</span>
+                    @if (a.professores.length) {
+                      <div class="muted small">{{ nomesProfessores(a) }}</div>
+                    }
                   </div>
                 </div>
                 <div class="row">
@@ -131,6 +135,18 @@ import { StorageFilesService } from '../../core/storage-files.service';
               @if (aulaAberta()?.id === a.id) {
                 <div class="detalhe">
                   <p class="conteudo">{{ a.conteudo }}</p>
+
+                  @if (a.professores.length) {
+                    <div class="professores-card">
+                      <span class="small muted">Professores:</span>
+                      @for (p of a.professores; track p.id) {
+                        <span class="professor-nome">
+                          <span class="mini-avatar">{{ p.nome.charAt(0) }}</span>{{ p.nome }}
+                          @if (p.responsavel) { <span class="badge badge-brand">Responsavel</span> }
+                        </span>
+                      }
+                    </div>
+                  }
 
                   @if (a.materiais.length) {
                     <div class="materiais">
@@ -303,6 +319,28 @@ import { StorageFilesService } from '../../core/storage-files.service';
             </div>
           </div>
 
+          <!-- Professores DESTA aula: da equipe do curso. Vazio = equipe inteira. -->
+          <div class="field">
+            <label>Professores desta aula</label>
+            @if (equipeDaTurma().length === 0) {
+              <span class="hint">Selecione a turma para ver os professores do curso.</span>
+            } @else {
+              <p class="hint" style="margin:.2rem 0 .5rem">
+                Marque quem da esta aula. Nada marcado = a equipe inteira do curso e apresentada.
+              </p>
+              <div class="lista-alunos check-lista">
+                @for (p of equipeDaTurma(); track p.id) {
+                  <label class="check">
+                    <input type="checkbox" [checked]="professoresAula().includes(p.id)"
+                           (change)="alternarProfessorDaAula(p.id)" />
+                    {{ p.nome }}
+                    @if (p.responsavel) { <span class="badge badge-brand" style="font-size:.6rem">Responsavel</span> }
+                  </label>
+                }
+              </div>
+            }
+          </div>
+
           <!-- Estreia: na hora ou agendada. O aluno so ve a aula depois dela. -->
           <div class="field">
             <label for="estreia">Estreia da aula</label>
@@ -453,6 +491,13 @@ import { StorageFilesService } from '../../core/storage-files.service';
     .rating-publico { display: flex; align-items: center; gap: .5rem; }
     .estrelas-leitura { color: #f59e0b; letter-spacing: .05em; }
 
+    .professores-card { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; }
+    .professor-nome { display: inline-flex; align-items: center; gap: .3rem; font-size: .8rem; }
+    .mini-avatar {
+      width: 20px; height: 20px; border-radius: 999px; display: inline-grid; place-items: center;
+      background: var(--brand-soft); color: var(--brand); font-size: .62rem; font-weight: 800;
+    }
+
     .comentarios { border-top: 1px dashed var(--line); padding-top: 1rem; }
     .comentarios h4 { font-size: .9rem; margin-bottom: .6rem; }
     .lista-comentarios { list-style: none; margin: 0 0 .8rem; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
@@ -490,6 +535,7 @@ import { StorageFilesService } from '../../core/storage-files.service';
 export class AulasComponent {
   private readonly api = inject(ApiService);
   private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
   readonly auth = inject(AuthService);
   readonly storage = inject(StorageFilesService);
   readonly perfilFoto = inject(PerfilFotoService);
@@ -543,6 +589,10 @@ export class AulasComponent {
   // Aluno e uma PESSOA: id GUID. Turma/aula/projeto continuam com id number.
   readonly alunosDaTurma = signal<{ id: Guid; nome: string }[]>([]);
   readonly destinatarios = signal<Guid[]>([]);
+  /** Professores DESTA aula (ids); vazio = equipe inteira do curso. */
+  readonly professoresAula = signal<Guid[]>([]);
+  /** Equipe do curso da turma escolhida (dono + co-atuantes + responsavel). */
+  readonly equipeDaTurma = signal<ProfessorResumo[]>([]);
 
   readonly tipoNovo = signal<TipoMaterial>('Youtube');
   readonly urlNova = signal('');
@@ -576,7 +626,24 @@ export class AulasComponent {
   constructor() {
     this.carregarClasses();
     this.carregarAulas();
+
+    // Navegacao vinda do CALENDARIO / do detalhe do curso: ?aulaId&classeId.
+    // A aula so pode ser aberta depois que a lista chegou (o cartao precisa
+    // existir); por isso o subscribe roda sobre `aulas`.
+    const qp = this.route.snapshot.queryParamMap;
+    const aulaId = qp.get('aulaId');
+    const classeId = qp.get('classeId');
+    if (classeId) {
+      this.classeFiltro.set(classeId);
+      this.carregarAulas();
+    }
+    if (aulaId) {
+      this.pendenteAulaId = aulaId;
+    }
   }
+
+  /** Aula a abrir quando a listagem chegar (deep link do calendario). */
+  private pendenteAulaId: Guid | null = null;
 
   carregarClasses(): void {
     this.api.listarProjetos().subscribe({
@@ -601,9 +668,24 @@ export class AulasComponent {
   carregarAulas(): void {
     this.carregando.set(true);
     this.api.listarAulas({ classeId: this.classeFiltro() ?? undefined }).subscribe({
-      next: (a) => { this.aulas.set(a); this.carregando.set(false); },
+      next: (a) => {
+        this.aulas.set(a);
+        this.carregando.set(false);
+        this.abrirPendente(a);
+      },
       error: (e) => { this.carregando.set(false); this.erro.set(mensagemErro(e)); },
     });
+  }
+
+  /** Abre e rola ate a aula pedida por query param (uma vez). */
+  private abrirPendente(aulas: Aula[]): void {
+    const id = this.pendenteAulaId;
+    if (!id) return;
+    this.pendenteAulaId = null;
+    const aula = aulas.find((a) => a.id === id);
+    if (!aula) return;
+    this.abrirAula(aula);
+    setTimeout(() => document.getElementById('aula-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
   }
 
   filtrar(id: Guid | null): void {
@@ -705,6 +787,8 @@ export class AulasComponent {
 
   abrirFormulario(): void {
     this.form.reset({ classeId: this.classeFiltro(), titulo: '', dataAula: '', cargaHoraria: null, estreiaModo: 'agora', dataEstreia: '', conteudo: '' });
+    this.professoresAula.set([]);
+    this.equipeDaTurma.set([]);
     if (this.classeFiltro()) this.aoTrocarTurma(this.classeFiltro());
     this.materiais.set([]);
     this.destinatarios.set([]);
@@ -718,11 +802,35 @@ export class AulasComponent {
   aoTrocarTurma(id: Guid | null): void {
     this.form.controls.classeId.setValue(id);
     this.alunosDaTurma.set([]);
+    this.equipeDaTurma.set([]);
+    this.professoresAula.set([]);
     if (!id) return;
     this.api.listarAlunosDaClasse(id).subscribe({
       next: (a) => this.alunosDaTurma.set(a.map((x) => ({ id: x.id, nome: x.nome }))),
       error: () => { /* turma sem aluno e valida */ },
     });
+    // Equipe = professores do CURSO da turma: so eles podem dar esta aula.
+    const classe = this.classes().find((c) => c.id === id);
+    if (classe) {
+      this.api.listarProjetos().subscribe({
+        next: (projetos) => {
+          const projeto = projetos.find((p) => p.id === classe.projetoId);
+          this.equipeDaTurma.set(projeto?.professores ?? []);
+        },
+        error: () => { /* sem equipe, a aula herda o curso no servidor */ },
+      });
+    }
+  }
+
+  alternarProfessorDaAula(id: Guid): void {
+    this.professoresAula.update((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+  }
+
+  /** Nomes dos professores da aula, com o responsavel primeiro. */
+  nomesProfessores(a: Aula): string {
+    const lista = a.professores ?? [];
+    const ordenados = [...lista].sort((x, y) => Number(y.responsavel) - Number(x.responsavel));
+    return 'Prof.: ' + ordenados.map((p) => p.nome).join(', ');
   }
 
   alternarDestinatario(id: Guid): void {
@@ -801,6 +909,7 @@ export class AulasComponent {
       cargaHoraria: v.cargaHoraria && v.cargaHoraria > 0 ? v.cargaHoraria : null,
       estreiaImediata: v.estreiaModo === 'agora',
       dataEstreia: v.estreiaModo === 'data' ? (v.dataEstreia || null) : null,
+      professorIds: this.professoresAula(),
       alunosDestinatarios: this.modoDestino() === 'alunos' ? this.destinatarios() : [],
       materiais: this.materiais(),
     }).subscribe({

@@ -1,10 +1,11 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { CurrencyPipe, DecimalPipe, UpperCasePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { mensagemErro } from '../../core/auth.interceptor';
-import { AlunoResumo, Classe, Guid, Projeto, ProjetoPayload, UsuarioCriado } from '../../core/models';
+import { AlunoResumo, Aula, Classe, Guid, Projeto, ProjetoPayload, UsuarioCriado } from '../../core/models';
 import { StorageFilesService } from '../../core/storage-files.service';
 
 /** Cores sugeridas para o professor (a gravacao aceita qualquer #RRGGBB). */
@@ -22,7 +23,7 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
 @Component({
   selector: 'app-projetos',
   standalone: true,
-  imports: [ReactiveFormsModule, CurrencyPipe, DecimalPipe, UpperCasePipe],
+  imports: [ReactiveFormsModule, CurrencyPipe, DecimalPipe, UpperCasePipe, RouterLink],
   template: `
     <div class="stack">
       <header class="between">
@@ -165,11 +166,30 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
               <strong class="small">Quem da o curso</strong>
               <ul class="lista-professores">
                 @for (prof of p.professores; track prof.id) {
-                  <li>
-                    <span class="avatar sm">{{ prof.nome.charAt(0) }}</span>
-                    <span class="small">{{ prof.nome }}</span>
-                    @if (prof.principal) { <span class="badge badge-ok">Responsavel</span> }
-                  </li>
+                  @if (prof.principal) {
+                    <li>
+                      <span class="avatar sm">{{ prof.nome.charAt(0) }}</span>
+                      <span class="small">{{ prof.nome }}</span>
+                      <span class="badge badge-ok">Dono</span>
+                    </li>
+                  }
+                }
+                @for (prof of p.professores; track prof.id) {
+                  @if (prof.responsavel) {
+                    <li>
+                      <span class="avatar sm">{{ prof.nome.charAt(0) }}</span>
+                      <span class="small">{{ prof.nome }}</span>
+                      <span class="badge badge-brand">Responsavel</span>
+                    </li>
+                  }
+                }
+                @for (prof of p.professores; track prof.id) {
+                  @if (!prof.principal && !prof.responsavel) {
+                    <li>
+                      <span class="avatar sm">{{ prof.nome.charAt(0) }}</span>
+                      <span class="small">{{ prof.nome }}</span>
+                    </li>
+                  }
                 }
               </ul>
             </div>
@@ -206,6 +226,38 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
                     @if (c.ano || c.semestre) { {{ c.ano }} · {{ c.semestre }} semestre } @else { Sem periodo definido }
                   </p>
                   <span class="small link">Gerenciar alunos →</span>
+
+                  <!-- Aulas da turma com QUEM DA a aula e o botao que abre a aula. -->
+                  @if (turmaSelecionada()?.id === c.id) {
+                    <div class="aula-detalhe" style="margin-top:.5rem" (click)="$event.stopPropagation()">
+                      @if (carregandoAulasTurma()) {
+                        <span class="hint">Carregando aulas...</span>
+                      } @else if (aulasDaTurma().length === 0) {
+                        <span class="hint">Nenhuma aula nesta turma.</span>
+                      } @else {
+                        <ul class="lista-aulas">
+                          @for (a of aulasDaTurma(); track a.id) {
+                            <li>
+                              <span class="data-curta">{{ dataCurtaAula(a.dataAula) }}</span>
+                              <div class="grow">
+                                <strong class="small">{{ a.titulo }}</strong>
+                                <div class="professores-aula">
+                                  @for (p of a.professores; track p.id) {
+                                    <span class="professor-nome">
+                                      <span class="mini-avatar">{{ p.nome.charAt(0) }}</span>{{ p.nome }}
+                                      @if (p.responsavel) { <span class="badge badge-brand">Responsavel</span> }
+                                    </span>
+                                  }
+                                </div>
+                              </div>
+                              <a class="btn btn-ghost btn-sm" [routerLink]="['/app/aulas']"
+                                 [queryParams]="{ aulaId: a.id, classeId: c.id }">Abrir aula →</a>
+                            </li>
+                          }
+                        </ul>
+                      }
+                    </div>
+                  }
                 </div>
               }
             </div>
@@ -412,6 +464,16 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
                   }
                 </ul>
               }
+              <div class="field" style="margin-top:.8rem">
+                <label for="responsavel">Responsavel pelo curso</label>
+                <select id="responsavel" class="select" formControlName="responsavelId">
+                  <option [ngValue]="null">O proprio dono (voce)</option>
+                  @for (prof of professoresDisponiveis(); track prof.id) {
+                    @if (equipe().has(prof.id)) { <option [ngValue]="prof.id">{{ prof.nome }}</option> }
+                  }
+                </select>
+                <span class="hint">O responsavel precisa estar na equipe do curso.</span>
+              </div>
             </div>
           }
 
@@ -582,6 +644,19 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
 
     .turma { cursor: pointer; display: flex; flex-direction: column; gap: .4rem; }
     .turma h3 { font-size: .98rem; }
+
+    /* Turmas do curso no detalhe: a turma expande com as aulas e o botao leva a aula. */
+    .professores-aula { display: flex; flex-wrap: wrap; gap: .3rem .5rem; }
+    .mini-avatar {
+      width: 20px; height: 20px; border-radius: 999px; display: inline-grid; place-items: center;
+      background: var(--brand-soft); color: var(--brand); font-size: .62rem; font-weight: 800;
+    }
+    .aula-detalhe { display: flex; flex-direction: column; gap: .35rem; }
+    .meta-linha { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+    .professor-nome { display: inline-flex; align-items: center; gap: .3rem; font-size: .78rem; }
+    .lista-aulas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .4rem; }
+    .lista-aulas li { display: flex; align-items: center; gap: .6rem; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: var(--r-md); background: #fcfdff; }
+    .lista-aulas .data-curta { font-weight: 700; font-size: .76rem; color: var(--brand); white-space: nowrap; }
     .link { color: var(--brand); font-weight: 600; }
 
     .matriculas { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: .75rem; }
@@ -640,6 +715,9 @@ export class ProjetosComponent {
   private readonly capasComErro = signal<ReadonlySet<string>>(new Set());
   readonly projetoSelecionado = signal<Projeto | null>(null);
   readonly turmaSelecionada = signal<Classe | null>(null);
+  /** Aulas da turma aberta (com os professores de cada uma) para o detalhe do curso. */
+  readonly aulasDaTurma = signal<Aula[]>([]);
+  readonly carregandoAulasTurma = signal(false);
   readonly selecionado = this.projetoSelecionado;
 
   readonly drawerTurma = signal(false);
@@ -654,6 +732,7 @@ export class ProjetosComponent {
     resumo: ['', [Validators.maxLength(300)]],
     categoria: ['', [Validators.maxLength(60)]],
     categoriaOutra: ['', [Validators.maxLength(60)]],
+    responsavelId: [null as Guid | null],
     carga: [null as number | null, [Validators.min(0), Validators.max(99999)]],
     dataInicio: ['', []],
     dataFim: ['', []],
@@ -703,7 +782,7 @@ export class ProjetosComponent {
     this.editandoId.set(null);
     this.imagemCapaFileId.set(null);
     this.equipe.set(new Set());
-    this.form.reset({ nome: '', descricao: '', resumo: '', categoria: '', categoriaOutra: '', carga: null, dataInicio: '', dataFim: '', preco: null, cor: '#4F46E5' });
+    this.form.reset({ nome: '', descricao: '', resumo: '', categoria: '', categoriaOutra: '', responsavelId: null, carga: null, dataInicio: '', dataFim: '', preco: null, cor: '#4F46E5' });
     this.erroForm.set(null);
     this.drawer.set(true);
   }
@@ -722,6 +801,7 @@ export class ProjetosComponent {
         ? (this.categoriasConhecidas().includes(p.categoria) ? p.categoria : '__outra')
         : '',
       categoriaOutra: p.categoria && !this.categoriasConhecidas().includes(p.categoria) ? p.categoria : '',
+      responsavelId: p.responsavelId ?? null,
       carga: p.cargaHoraria ?? null,
       dataInicio: p.dataInicio ?? '',
       dataFim: p.dataFim ?? '',
@@ -738,7 +818,7 @@ export class ProjetosComponent {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.salvando.set(true);
     this.erroForm.set(null);
-    const { nome, descricao, resumo, categoria, categoriaOutra, carga, dataInicio, dataFim, preco, cor } = this.form.getRawValue();
+    const { nome, descricao, resumo, categoria, categoriaOutra, responsavelId, carga, dataInicio, dataFim, preco, cor } = this.form.getRawValue();
     // Select -> valor final: "__outra" vira o texto livre digitado.
     const categoriaFinal = categoria === '__outra' ? categoriaOutra : categoria;
     if (dataInicio && dataFim && dataFim < dataInicio) {
@@ -761,7 +841,12 @@ export class ProjetosComponent {
     };
     // A equipe so vai no corpo para o ADMIN: o servico ignora a lista vinda do
     // professor (RN19), mas nem vale envia-la.
-    if (this.auth.ehAdmin()) payload.professorIds = [...this.equipe()];
+    if (this.auth.ehAdmin()) {
+      payload.professorIds = [...this.equipe()];
+      // Responsavel: precisa estar na equipe que vai ser gravada agora.
+      const equipe = new Set(payload.professorIds);
+      payload.responsavelId = responsavelId && equipe.has(responsavelId) ? responsavelId : null;
+    }
 
     const id = this.editandoId();
     const req$ = id ? this.api.atualizarProjeto(id, payload) : this.api.criarProjeto(payload);
@@ -886,6 +971,7 @@ export class ProjetosComponent {
     this.projetoSelecionado.set(null);
     this.turmaSelecionada.set(null);
     this.turmas.set([]);
+    this.aulasDaTurma.set([]);
   }
 
   carregarTurmas(projetoId: Guid): void {
@@ -921,10 +1007,24 @@ export class ProjetosComponent {
   }
 
   abrirTurmaDetalhe(c: Classe): void {
-    if (this.turmaSelecionada()?.id === c.id) { this.turmaSelecionada.set(null); return; }
+    if (this.turmaSelecionada()?.id === c.id) { this.turmaSelecionada.set(null); this.aulasDaTurma.set([]); return; }
     this.turmaSelecionada.set(c);
     this.alunoParaMatricular.set(null);
     this.carregarAlunos(c.id);
+    this.carregarAulasDaTurma(c.id);
+  }
+
+  /** Aulas da turma com QUEM DA cada aula -- exibidas no detalhe do curso. */
+  carregarAulasDaTurma(classeId: Guid): void {
+    this.carregandoAulasTurma.set(true);
+    this.api.listarAulas({ classeId }).subscribe({
+      next: (a) => { this.aulasDaTurma.set(a); this.carregandoAulasTurma.set(false); },
+      error: (e) => { this.carregandoAulasTurma.set(false); this.erro.set(mensagemErro(e)); },
+    });
+  }
+
+  dataCurtaAula(iso: string): string {
+    return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
   }
 
   carregarAlunos(classeId: Guid): void {

@@ -87,6 +87,8 @@ export class ApiService {
     /** Estreia: imediata ou numa data (exatamente uma das duas). */
     estreiaImediata: boolean;
     dataEstreia?: string | null;
+    /** Professores da aula (ids da equipe do curso). Vazio = equipe do curso. */
+    professorIds?: Guid[];
     alunosDestinatarios: Guid[];
     materiais: Material[];
   }) {

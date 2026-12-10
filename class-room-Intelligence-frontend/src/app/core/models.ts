@@ -46,6 +46,12 @@ export interface Projeto {
   dataFim?: string | null;
   /** Dono primeiro (principal=true), depois os co-atuantes por nome. */
   professores: ProfessorResumo[];
+  /** Curso da turma (contexto do calendario/lista). */
+  projetoId?: Guid;
+  projetoNome?: string;
+  projetoCor?: string | null;
+  /** Professor responsavel pelo curso (= dono quando nao apontado). */
+  responsavelId?: Guid | null;
   /** Aulas ativas do curso e a soma das cargas informadas nelas. */
   quantidadeAulas: number;
   cargaHorariaAulas: number;
@@ -59,6 +65,8 @@ export interface ProfessorResumo {
   fotoFileId?: string | null;
   /** true quando e o dono do curso. */
   principal: boolean;
+  /** true quando responde pelo curso hoje (nao necessariamente o dono). */
+  responsavel: boolean;
 }
 
 /** Corpo de criacao/edicao de curso. */
@@ -70,6 +78,8 @@ export interface ProjetoPayload {
   cargaHoraria?: number | null;
   dataInicio?: string | null;
   dataFim?: string | null;
+  /** Professor responsavel (null/default = o dono). */
+  responsavelId?: Guid | null;
   preco?: number | null;
   imagemCapaFileId?: string | null;
   cor?: string | null;
@@ -121,6 +131,10 @@ export interface Aula {
   id: Guid;
   classeId: Guid;
   classeNome: string;
+  /** Curso da turma (contexto do calendario/lista). */
+  projetoId?: Guid;
+  projetoNome?: string;
+  projetoCor?: string | null;
   titulo: string;
   conteudo: string;
   dataAula: string;
@@ -130,6 +144,8 @@ export interface Aula {
   estreiaImediata: boolean;
   /** Data de estreia (YYYY-MM-DD) quando estreiaImediata = false. */
   dataEstreia?: string | null;
+  /** Professores que dao a aula (vazio = equipe do curso). */
+  professores: ProfessorResumo[];
   ativo: boolean;
   paraTurmaInteira: boolean;
   alunosDestinatarios: Guid[];
@@ -146,6 +162,15 @@ export interface EventoCalendario {
   titulo: string;
   dataAula: string;
   classeId: Guid;
+  /** Contexto para o calendario sem abrir a aula. */
+  classeNome: string;
+  projetoId: Guid;
+  projetoNome: string;
+  projetoCor?: string | null;
+  cargaHoraria?: number | null;
+  quantidadeMateriais: number;
+  professores: string[];
+  paraTurmaInteira: boolean;
 }
 
 export interface Comentario {

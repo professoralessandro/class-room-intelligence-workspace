@@ -82,6 +82,12 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         public ICollection<AulaMaterial> Materiais { get; set; } = new List<AulaMaterial>();
         public ICollection<AulaComentario> Comentarios { get; set; } = new List<AulaComentario>();
         public ICollection<AulaAluno> Destinatarios { get; set; } = new List<AulaAluno>();
+
+        /// <summary>
+        /// Professores que dao ESTA aula (recorte da equipe do curso). Vazio = a
+        /// aula nao tem autores explicitos e vale a equipe do curso.
+        /// </summary>
+        public ICollection<AulaProfessor> Professores { get; set; } = new List<AulaProfessor>();
     }
 
     /// <summary>

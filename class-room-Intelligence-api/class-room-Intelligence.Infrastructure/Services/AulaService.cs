@@ -48,8 +48,99 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             if (ate.HasValue) q = q.Where(a => a.DataAula < ate.Value.Date.AddDays(1));
 
             var aulas = await Projetar(q.OrderByDescending(a => a.DataAula)).ToListAsync(ct);
+            await PreencherProfessoresAsync(aulas, ct);
             await PreencherProgressoDoSolicitanteAsync(aulas, escopo, ct);
             return aulas;
+        }
+
+        /// <summary>
+        /// Anexa os professores de cada aula (uma consulta para a pagina, nao uma
+        /// por aula). Aula SEM autores explicitos herda a equipe do curso -- o
+        /// professor RESPONSAVEL primeiro e marcado.
+        /// </summary>
+        private async Task PreencherProfessoresAsync(IReadOnlyList<AulaDto> aulas, CancellationToken ct)
+        {
+            if (aulas.Count == 0) return;
+
+            var aulaIds = aulas.Select(a => a.Id).ToList();
+
+            var autores = await _db.AulaProfessores.AsNoTracking()
+                .Where(ap => aulaIds.Contains(ap.AulaId))
+                .Join(_db.Usuarios.AsNoTracking(), ap => ap.ProfessorId, u => u.Id,
+                      (ap, u) => new { ap.AulaId, u.Id, u.Nome, u.Email, u.FotoFileId })
+                .ToListAsync(ct);
+
+            // Curso de cada aula (para a heranca da equipe quando a aula nao tem autores).
+            var cursoPorAula = await _db.Aulas.AsNoTracking()
+                .Where(a => aulaIds.Contains(a.Id))
+                .Select(a => new {
+                    a.Id,
+                    ProjetoId = a.Classe!.ProjetoId,
+                    DonoId = a.Classe!.Projeto!.ProfessorId,
+                    ResponsavelId = a.Classe!.Projeto!.ResponsavelProfessorId ?? a.Classe!.Projeto!.ProfessorId
+                })
+                .ToListAsync(ct);
+
+            var projetoIds = cursoPorAula.Select(x => x.ProjetoId).Distinct().ToList();
+            var coautores = await _db.ProjetoProfessores.AsNoTracking()
+                .Where(pp => projetoIds.Contains(pp.ProjetoId))
+                .Join(_db.Usuarios.AsNoTracking(), pp => pp.ProfessorId, u => u.Id,
+                      (pp, u) => new { pp.ProjetoId, u.Id, u.Nome, u.Email, u.FotoFileId })
+                .ToListAsync(ct);
+
+            var pessoasIds = autores.Select(a => a.Id)
+                .Concat(cursoPorAula.Select(c => c.DonoId))
+                .Concat(cursoPorAula.Select(c => c.ResponsavelId))
+                .Distinct().ToList();
+            var pessoas = await _db.Usuarios.AsNoTracking()
+                .Where(u => pessoasIds.Contains(u.Id))
+                .Select(u => new { u.Id, u.Nome, u.Email, u.FotoFileId })
+                .ToListAsync(ct);
+
+            foreach (var aula in aulas)
+            {
+                var proprio = autores.Where(a => a.AulaId == aula.Id)
+                    .OrderBy(a => a.Nome)
+                    .Select(a => new ProfessorResumoDto { Id = a.Id, Nome = a.Nome, Email = a.Email, FotoFileId = a.FotoFileId })
+                    .ToList();
+
+                if (proprio.Count > 0)
+                {
+                    // Responsavel do curso marcado, mesmo quando da a aula.
+                    var curso = cursoPorAula.FirstOrDefault(c => c.Id == aula.Id);
+                    foreach (var p in proprio) p.Responsavel = curso is not null && p.Id == curso.ResponsavelId;
+                    aula.Professores.AddRange(proprio);
+                    continue;
+                }
+
+                // Sem autores explicitos: herda a equipe do curso -- exatamente o
+                // que o detalhe do CURSO mostra: responsavel, dono, e os demais
+                // co-atuantes, cada um uma vez so.
+                var cur = cursoPorAula.FirstOrDefault(c => c.Id == aula.Id);
+                if (cur is null) continue;
+
+                var jaIncluidos = new HashSet<Guid>();
+                var responsavel = pessoas.FirstOrDefault(u => u.Id == cur.ResponsavelId);
+                if (responsavel is not null)
+                {
+                    aula.Professores.Add(new ProfessorResumoDto {
+                        Id = responsavel.Id, Nome = responsavel.Nome, Email = responsavel.Email, FotoFileId = responsavel.FotoFileId,
+                        Responsavel = true, Principal = responsavel.Id == cur.DonoId });
+                    jaIncluidos.Add(responsavel.Id);
+                }
+                var dono = pessoas.FirstOrDefault(u => u.Id == cur.DonoId);
+                if (dono is not null && jaIncluidos.Add(dono.Id))
+                {
+                    aula.Professores.Add(new ProfessorResumoDto {
+                        Id = dono.Id, Nome = dono.Nome, Email = dono.Email, FotoFileId = dono.FotoFileId,
+                        Principal = true
+                    });
+                }
+                aula.Professores.AddRange(coautores
+                    .Where(c => c.ProjetoId == cur.ProjetoId && !jaIncluidos.Contains(c.Id))
+                    .OrderBy(c => c.Nome)
+                    .Select(c => new ProfessorResumoDto { Id = c.Id, Nome = c.Nome, Email = c.Email, FotoFileId = c.FotoFileId }));
+            }
         }
 
         /// <summary>
@@ -89,6 +180,8 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         {
             var dto = await Projetar(Visiveis(escopo).Where(a => a.Id == id)).FirstOrDefaultAsync(ct);
             if (dto is null) throw new KeyNotFoundException($"Aula {id} nao encontrada.");   // -> 404
+
+            await PreencherProfessoresAsync(new[] { dto }, ct);
 
             // Secao 4.2 do FEATURE: o DETALHE traz os comentarios visiveis. A
             // regra de visibilidade e a mesma do endpoint de comentarios (RN04),
@@ -140,6 +233,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             }
 
             var (estreiaImediata, dataEstreia) = ResolverEstreia(dto);
+            var professoresDaAula = await ResolverProfessoresDaAulaAsync(dto.ClasseId, dto.ProfessorIds, ct);
 
             var aula = new Aula
             {
@@ -150,6 +244,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 CargaHoraria = ValidarCarga(dto.CargaHoraria),
                 EstreiaImediata = estreiaImediata,
                 DataEstreia = dataEstreia,
+                Professores = professoresDaAula.Select(p => new AulaProfessor { ProfessorId = p }).ToList(),
                 Materiais = dto.Materiais.Select((m, i) => new AulaMaterial
                 {
                     Tipo = m.Tipo,
@@ -177,6 +272,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
             var aula = await _db.Aulas
                 .Include(a => a.Materiais)
+                .Include(a => a.Professores)
                 .FirstOrDefaultAsync(a => a.Id == id && a.Ativo, ct)
                 ?? throw new KeyNotFoundException($"Aula {id} nao encontrada.");
 
@@ -191,6 +287,12 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             aula.DataAula = dto.DataAula.Date;
             aula.CargaHoraria = ValidarCarga(dto.CargaHoraria);
             (aula.EstreiaImediata, aula.DataEstreia) = ResolverEstreia(dto);
+
+            // Professores da aula: substitui o conjunto (mesma logica dos
+            // materiais -- volume pequeno, diff nao paga).
+            var professoresDaAula = await ResolverProfessoresDaAulaAsync(aula.ClasseId, dto.ProfessorIds, ct);
+            _db.AulaProfessores.RemoveRange(aula.Professores);
+            aula.Professores = professoresDaAula.Select(p => new AulaProfessor { AulaId = aula.Id, ProfessorId = p }).ToList();
 
             // Materiais: substitui o conjunto (mais simples que diff e o volume e
             // pequeno). NAO apaga o arquivo na Storage -- a exclusao logica da
@@ -234,11 +336,76 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             var inicio = new DateTime(ano, mes, 1);
             var fim = inicio.AddMonths(1);
 
-            return await Visiveis(escopo)
+            var eventos = await Visiveis(escopo)
                 .Where(a => a.ClasseId == classeId && a.DataAula >= inicio && a.DataAula < fim)
                 .OrderBy(a => a.DataAula)
-                .Select(a => new EventoCalendarioDto { AulaId = a.Id, Titulo = a.Titulo, DataAula = a.DataAula, ClasseId = a.ClasseId })
+                .Select(a => new EventoCalendarioDto
+                {
+                    AulaId = a.Id,
+                    Titulo = a.Titulo,
+                    DataAula = a.DataAula,
+                    ClasseId = a.ClasseId,
+                    ClasseNome = a.Classe!.Nome,
+                    ProjetoId = a.Classe!.ProjetoId,
+                    ProjetoNome = a.Classe!.Projeto!.Nome,
+                    ProjetoCor = a.Classe!.Projeto!.Cor,
+                    CargaHoraria = a.CargaHoraria,
+                    QuantidadeMateriais = a.Materiais.Count(),
+                    ParaTurmaInteira = !a.Destinatarios.Any()
+                })
                 .ToListAsync(ct);
+
+            // Professores por evento: mesmo criterio do detalhe da aula (autores
+            // explicitos ou, na falta deles, o responsavel + dono do curso).
+            await PreencherAutoresDoCalendarioAsync(eventos, ct);
+            return eventos;
+        }
+
+        private async Task PreencherAutoresDoCalendarioAsync(
+            IReadOnlyList<EventoCalendarioDto> eventos, CancellationToken ct)
+        {
+            if (eventos.Count == 0) return;
+
+            var ids = eventos.Select(e => e.AulaId).ToList();
+            var autores = await _db.AulaProfessores.AsNoTracking()
+                .Where(ap => ids.Contains(ap.AulaId))
+                .Join(_db.Usuarios.AsNoTracking(), ap => ap.ProfessorId, u => u.Id,
+                      (ap, u) => new { ap.AulaId, u.Nome })
+                .ToListAsync(ct);
+
+            // Responsavel e dono de cada curso presente no mes.
+            var projetoIds = eventos.Select(e => e.ProjetoId).Distinct().ToList();
+            var cursos = await _db.Projetos.AsNoTracking()
+                .Where(p => projetoIds.Contains(p.Id))
+                .Select(p => new {
+                    p.Id,
+                    EdicaoPor = p.ResponsavelProfessorId ?? p.ProfessorId,
+                    Dono = p.ProfessorId
+                })
+                .ToListAsync(ct);
+
+            var pessoasIds = cursos.Select(c => c.EdicaoPor).Concat(cursos.Select(c => c.Dono)).Distinct().ToList();
+            var nomes = await _db.Usuarios.AsNoTracking()
+                .Where(u => pessoasIds.Contains(u.Id))
+                .Select(u => new { u.Id, u.Nome })
+                .ToListAsync(ct);
+
+            string? Nome(Guid? id) => id.HasValue ? nomes.FirstOrDefault(n => n.Id == id.Value)?.Nome : null;
+
+            foreach (var evento in eventos)
+            {
+                var proprio = autores.Where(a => a.AulaId == evento.AulaId)
+                    .Select(a => a.Nome).OrderBy(n => n).ToList();
+                if (proprio.Count > 0) { evento.Professores = proprio; continue; }
+
+                var curso = cursos.FirstOrDefault(c => c.Id == evento.ProjetoId);
+                if (curso is null) continue;
+
+                var responsavel = Nome(curso.EdicaoPor);
+                var dono = Nome(curso.Dono);
+                if (responsavel is not null) evento.Professores.Add(responsavel);
+                if (dono is not null && dono != responsavel) evento.Professores.Add(dono);
+            }
         }
 
         private IQueryable<AulaDto> Projetar(IQueryable<Aula> q) =>
@@ -247,6 +414,9 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 Id = a.Id,
                 ClasseId = a.ClasseId,
                 ClasseNome = a.Classe!.Nome,
+                ProjetoId = a.Classe!.ProjetoId,
+                ProjetoNome = a.Classe!.Projeto!.Nome,
+                ProjetoCor = a.Classe!.Projeto!.Cor,
                 Titulo = a.Titulo,
                 Conteudo = a.Conteudo,
                 DataAula = a.DataAula,
@@ -287,6 +457,47 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             var data = dto.DataEstreia.Value.Date;
             if (data <= DateTime.UtcNow.Date) return (true, null);
             return (false, data);
+        }
+
+        /// <summary>
+        /// Valida os professores da AULA: todos precisam existir, ser PROFESSOR
+        /// ativo e pertencer a EQUIPE DO CURSO da classe (dono, co-atuante ou
+        /// responsavel). Vazio = a aula herda a equipe do curso. Devolve ids
+        /// distintos.
+        /// </summary>
+        private async Task<List<Guid>> ResolverProfessoresDaAulaAsync(Guid classeId, List<Guid> pedidos, CancellationToken ct)
+        {
+            var ids = pedidos.Distinct().ToList();
+            if (ids.Count == 0) return ids;
+
+            var curso = await _db.Classes.AsNoTracking()
+                .Where(c => c.Id == classeId)
+                .Select(c => new {
+                    DonoId = c.Projeto!.ProfessorId,
+                    ResponsavelId = c.Projeto!.ResponsavelProfessorId
+                })
+                .FirstAsync(ct);
+
+            var equipe = new HashSet<Guid> { curso.DonoId };
+            if (curso.ResponsavelId.HasValue) equipe.Add(curso.ResponsavelId.Value);
+            var coatuantes = await _db.ProjetoProfessores.AsNoTracking()
+                .Where(pp => pp.ProjetoId == _db.Classes.Where(c => c.Id == classeId).Select(c => c.ProjetoId).First())
+                .Select(pp => pp.ProfessorId)
+                .ToListAsync(ct);
+            equipe.UnionWith(coatuantes);
+
+            var foraDaEquipe = ids.Where(id => !equipe.Contains(id)).ToList();
+            if (foraDaEquipe.Count > 0)
+                throw new ArgumentException("Professor da aula precisa pertencer a equipe do curso.");
+
+            var validos = await _db.Usuarios.AsNoTracking()
+                .Where(u => ids.Contains(u.Id) && u.Ativo && u.Perfil == "PROFESSOR")
+                .Select(u => u.Id)
+                .ToListAsync(ct);
+            if (validos.Count != ids.Count)
+                throw new ArgumentException("Professor(es) da aula nao existe(m) ou nao e(sao) PROFESSOR.");
+
+            return ids;
         }
 
         /// <summary>
