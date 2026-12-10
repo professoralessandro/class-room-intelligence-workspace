@@ -44,10 +44,41 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         [MaxLength(9)]
         public string? Cor { get; set; }
 
+        /// <summary>
+        /// Resumo CURTO para o card e o topo do detalhe (2 a 3 linhas). A
+        /// <see cref="Descricao"/> continua sendo o texto longo da oferta.
+        /// </summary>
+        [MaxLength(300)]
+        public string? Resumo { get; set; }
+
+        /// <summary>
+        /// Categoria/filtro do catalogo ("Matematica", "Informatica"...).
+        /// Texto livre e curto de proposito: categoria e um ROTULO de organizacao,
+        /// nao uma entidade com ciclo de vida proprio -- criar tabela de categorias
+        /// exigiria CRUD, permissao e seed para nada. Normalizada em Title Case.
+        /// </summary>
+        [MaxLength(60)]
+        public string? Categoria { get; set; }
+
+        /// <summary>
+        /// Carga horaria declarada do curso, em HORAS (ex.: 40.5 = 40h30).
+        /// Nula = nao informada. E a soma das cargas das aulas e apenas uma
+        /// REFERENCIA: a aula pode ser remarcada e o curso continua com a sua carga.
+        /// </summary>
+        public decimal? CargaHoraria { get; set; }
+
         /// <summary>Dono do projeto (Usuario.Id GUID). Preenchido do claim, jamais do DTO.</summary>
         public Guid ProfessorId { get; set; }
 
         public bool Ativo { get; set; } = true;
+
+        /// <summary>
+        /// Professores do curso alem do DONO (<see cref="ProfessorId"/>). Um curso
+        /// pode ser dado por mais de um professor; o dono NUNCA entra aqui (ele ja
+        /// e o ProfessorId) e as linhas sao recriadas a cada edicao, como os
+        /// materiais da aula (volume pequeno, diff nao paga).
+        /// </summary>
+        public ICollection<ProjetoProfessor> Professores { get; set; } = new List<ProjetoProfessor>();
 
         public ICollection<Classe> Classes { get; set; } = new List<Classe>();
 
@@ -79,6 +110,27 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         public DateTime DataEntrada { get; set; } = DateTime.UtcNow;
 
         public bool Ativo { get; set; } = true;
+
+        public Projeto? Projeto { get; set; }
+    }
+
+    /// <summary>
+    /// Vinculo projeto x professor CO-ATUANTE. O DONO do curso nao tem linha aqui
+    /// (ele ja e <see cref="Projeto.ProfessorId"/>) -- se tivesse, a vitrine
+    /// listaria o mesmo professor duas vezes.
+    ///
+    /// Consequencia de escopo (RN18): o co-professor ENXERGA e EDITA o curso
+    /// (projetos/classes/aulas), mas continua proibido de trocar os professores
+    /// (nao pode se auto-promover nem remover o dono).
+    /// </summary>
+    [Table("ProjetoProfessores", Schema = "ESCOLA")]
+    public sealed class ProjetoProfessor : BaseEntity
+    {
+        [Required]
+        public Guid ProjetoId { get; set; }
+
+        [Required]
+        public Guid ProfessorId { get; set; }
 
         public Projeto? Projeto { get; set; }
     }

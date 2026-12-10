@@ -83,6 +83,7 @@ namespace ClassRoomIntelligence.Tests
                 DELETE FROM ESCOLA.Matriculas;
                 DELETE FROM ESCOLA.AlunoProjetos;
                 DELETE FROM ESCOLA.Classes;
+                DELETE FROM ESCOLA.ProjetoProfessores;
                 DELETE FROM ESCOLA.Projetos;
                 DELETE FROM USUARIO.LogAuditoria;
                 DELETE FROM USUARIO.Usuarios;
@@ -114,6 +115,9 @@ namespace ClassRoomIntelligence.Tests
         public EscopoUsuario EscopoOutroProfessor => new(OutroProfessorId, "PROFESSOR", OutroProfessorId, null);
         public EscopoUsuario EscopoAluno => new(AlunoId, "ALUNO", null, AlunoId);
         public EscopoUsuario EscopoAdmin => new(Guid.NewGuid(), "ADMIN", null, null);
+
+        /// <summary>ADMIN que tambem e o professor dono (RN02: o dono vem do token).</summary>
+        public EscopoUsuario EscopoAdminComDono => new(Guid.NewGuid(), "ADMIN", ProfessorId, null);
 
         public static async Task<Cenario> CriarAsync(ClassRoomDbContext db)
         {

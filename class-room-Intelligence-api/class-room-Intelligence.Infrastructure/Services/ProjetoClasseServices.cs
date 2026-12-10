@@ -28,7 +28,15 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             var q = db.Projetos.Where(p => p.Ativo);
             if (e.EhAdmin) return q.Select(p => p.Id);
             if (e.EhProfessor && e.ProfessorId.HasValue)
-                return q.Where(p => p.ProfessorId == e.ProfessorId.Value).Select(p => p.Id);
+            {
+                // RN18: co-professor (vinculo em ProjetoProfessores) enxerga e
+                // edita o curso igual ao dono. Sem isto, o professor convidado
+                // nao conseguia abrir a turma que da.
+                var professorId = e.ProfessorId.Value;
+                return q.Where(p => p.ProfessorId == professorId ||
+                                    p.Professores.Any(pp => pp.ProfessorId == professorId))
+                        .Select(p => p.Id);
+            }
             if (e.EhAluno && e.AlunoId.HasValue)
             {
                 return q.Where(p => p.Classes.Any(c => c.Matriculas.Any(m => m.AlunoId == e.AlunoId.Value && m.Ativo)))
@@ -100,13 +108,68 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         private readonly ClassRoomDbContext _db;
         public ProjetoService(ClassRoomDbContext db) => _db = db;
 
-        public async Task<IReadOnlyList<ProjetoDto>> ListarAsync(EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task<IReadOnlyList<ProjetoDto>> ListarAsync(EscopoUsuario escopo, string? categoria = null, CancellationToken ct = default)
         {
             var visiveis = Escopo.ProjetosVisiveis(_db, escopo);
             var projetos = _db.Projetos.AsNoTracking()
-                .Where(p => visiveis.Contains(p.Id))
-                .OrderBy(p => p.Nome);
-            return await Projetar(projetos).ToListAsync(ct);
+                .Where(p => visiveis.Contains(p.Id));
+
+            // Filtro do catalogo. Comparado em LOWER() dos dois lados para nao
+            // depender da collation do banco (a busca e do usuario, nao do DDL).
+            var filtro = Limpar(categoria);
+            if (filtro is not null)
+            {
+                var chave = filtro.ToLowerInvariant();
+                projetos = projetos.Where(p => p.Categoria != null && p.Categoria.ToLower() == chave);
+            }
+
+            var lista = await Projetar(projetos.OrderBy(p => p.Nome)).ToListAsync(ct);
+            await PreencherProfessoresAsync(lista, ct);
+            return lista;
+        }
+
+        /// <summary>
+        /// Anexa o DONO (primeiro, marcado Principal) e os CO-ATUANTES (em ordem
+        /// de nome) aos cursos ja projetados. Uma consulta para a pagina inteira,
+        /// e nao uma por curso (N+1). Fora do Projetar de proposito: mexer no DTO
+        /// rastreado pelo EF perde o valor (ver comentario no Projetar).
+        /// </summary>
+        private async Task PreencherProfessoresAsync(IReadOnlyList<ProjetoDto> projetos, CancellationToken ct)
+        {
+            if (projetos.Count == 0) return;
+
+            var ids = projetos.Select(p => p.Id).ToList();
+            var donos = projetos.Select(p => p.ProfessorId).Distinct().ToList();
+
+            var pessoas = await _db.Usuarios.AsNoTracking()
+                .Where(u => donos.Contains(u.Id))
+                .Select(u => new ProfessorResumoDto { Id = u.Id, Nome = u.Nome, Email = u.Email, FotoFileId = u.FotoFileId })
+                .ToListAsync(ct);
+
+            // Co-atuantes (o dono nao tem linha aqui).
+            var coautores = await _db.ProjetoProfessores.AsNoTracking()
+                .Where(pp => ids.Contains(pp.ProjetoId))
+                .Join(_db.Usuarios.AsNoTracking(), pp => pp.ProfessorId, u => u.Id,
+                      (pp, u) => new { pp.ProjetoId, u.Id, u.Nome, u.Email, u.FotoFileId })
+                .ToListAsync(ct);
+
+            foreach (var projeto in projetos)
+            {
+                var dono = pessoas.FirstOrDefault(u => u.Id == projeto.ProfessorId);
+                if (dono is not null)
+                {
+                    dono.Principal = true;
+                    projeto.Professores.Add(dono);
+                }
+
+                projeto.Professores.AddRange(coautores
+                    .Where(c => c.ProjetoId == projeto.Id)
+                    .OrderBy(c => c.Nome)
+                    .Select(c => new ProfessorResumoDto
+                    {
+                        Id = c.Id, Nome = c.Nome, Email = c.Email, FotoFileId = c.FotoFileId
+                    }));
+            }
         }
 
         /// <summary>
@@ -135,7 +198,24 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 QuantidadeAvaliacoes = _db.AulaProgressos
                     .Count(ap => ap.Ativo && ap.Nota != null &&
                                  _db.Aulas.Any(a => a.Id == ap.AulaId && a.Ativo &&
-                                                    _db.Classes.Any(c => c.Id == a.ClasseId && c.ProjetoId == p.Id)))
+                                                    _db.Classes.Any(c => c.Id == a.ClasseId && c.ProjetoId == p.Id))),
+                Resumo = p.Resumo,
+                Categoria = p.Categoria,
+                CargaHoraria = p.CargaHoraria,
+                // Aulas ativas das turmas do curso + soma das cargas INFORMADAS.
+                // '"?? 0' porque SUM de conjunto vazio devolve NULL no SQL.
+                QuantidadeAulas = _db.Aulas
+                    .Count(a => a.Ativo && _db.Classes.Any(c => c.Id == a.ClasseId && c.ProjetoId == p.Id)),
+                CargaHorariaAulas = _db.Aulas
+                    .Where(a => a.Ativo && a.CargaHoraria != null &&
+                                _db.Classes.Any(c => c.Id == a.ClasseId && c.ProjetoId == p.Id))
+                    .Sum(a => a.CargaHoraria) ?? 0,
+                // O DONO NAO sai daqui: o EF rastreia este DTO e, quando ele e
+                // alterado FORA do materializador (o Add em
+                // PreencherProfessoresAsync), o estado anterior do fixup vence e
+                // o principal some / duplica. O dono e anexado em
+                // PreencherProfessoresAsync, como os co-atuantes.
+                ProfessorId = p.ProfessorId
             });
 
         public async Task<ProjetoDto> CriarAsync(ProjetoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
@@ -155,6 +235,9 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             {
                 Nome = nome,
                 Descricao = dto.Descricao,
+                Resumo = Limpar(dto.Resumo),
+                Categoria = NormalizarCategoria(dto.Categoria),
+                CargaHoraria = ValidarCarga(dto.CargaHoraria, 99999, "curso"),
                 Preco = dto.Preco,
                 ImagemCapaFileId = Limpar(dto.ImagemCapaFileId),
                 Cor = NormalizarCor(dto.Cor),
@@ -163,7 +246,17 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             _db.Projetos.Add(projeto);
             await _db.SaveChangesAsync(ct);
 
-            return MontarDto(projeto, 0, 0);
+            // Co-atuantes: so o ADMIN define quem da o curso. O professor cria o
+            // curso dele com ele mesmo como dono, sem precisar de linha extra.
+            if (escopo.EhAdmin && dto.ProfessorIds.Count > 0)
+            {
+                var ids = await ResolverProfessoresAsync(dto.ProfessorIds, projeto.Id, ct);
+                foreach (var id in ids)
+                    _db.ProjetoProfessores.Add(new ProjetoProfessor { ProjetoId = projeto.Id, ProfessorId = id });
+                await _db.SaveChangesAsync(ct);
+            }
+
+            return await ReobterAsync(projeto.Id, ct);
         }
 
         public async Task<ProjetoDto> AtualizarAsync(Guid id, ProjetoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
@@ -176,23 +269,103 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
             projeto.Nome = dto.Nome.Trim();
             projeto.Descricao = dto.Descricao;
+            projeto.Resumo = Limpar(dto.Resumo);
+            projeto.Categoria = NormalizarCategoria(dto.Categoria);
+            projeto.CargaHoraria = ValidarCarga(dto.CargaHoraria, 99999, "curso");
             // Reenviar o formulario sem mexer na capa nao pode apaga-la: o
             // cliente manda o MESMO fileId e aqui so substitui quando vier um.
             projeto.Preco = dto.Preco;
             projeto.ImagemCapaFileId = Limpar(dto.ImagemCapaFileId);
             projeto.Cor = NormalizarCor(dto.Cor);
+
+            // RN19: SO o ADMIN troca os professores. O professor (dono ou
+            // co-autor) edita o curso, mas nao a lista de colegas -- sem isto ele
+            // removeria o dono do proprio curso, ou se auto-promoveria em outro.
+            if (escopo.EhAdmin)
+            {
+                var ids = await ResolverProfessoresAsync(dto.ProfessorIds, projeto.Id, ct);
+                var atuais = await _db.ProjetoProfessores.Where(pp => pp.ProjetoId == projeto.Id).ToListAsync(ct);
+                _db.ProjetoProfessores.RemoveRange(atuais);
+                foreach (var professorId in ids)
+                    _db.ProjetoProfessores.Add(new ProjetoProfessor { ProjetoId = projeto.Id, ProfessorId = professorId });
+            }
+
             await _db.SaveChangesAsync(ct);
 
-            // A entidade CONTINUA RASTREADA por este contexto. Um SELECT
-            // AsNoTracking no mesmo contexto devolve o estado anterior (o EF nao
-            // rele linhas que ja tem em memoria) -- por isso os campos da
-            // vitrine sao montados a partir do MESMO objeto que acabou de
-            // gravar, e so a avaliacao (agregado) vem do banco.
-            var avaliacao = await Projetar(_db.Projetos.AsNoTracking().Where(p => p.Id == id))
-                .Select(p => new { p.MediaAvaliacao, p.QuantidadeAvaliacoes })
-                .FirstOrDefaultAsync(ct);
+            // Rele do banco depois do commit: os agregados (professores,
+            // avaliacao, aulas) sao consultas, e a entidade rastreada devolveria
+            // o estado anterior para qualquer AsNoTracking no mesmo contexto.
+            return await ReobterAsync(projeto.Id, ct);
+        }
 
-            return MontarDto(projeto, avaliacao?.MediaAvaliacao ?? 0, avaliacao?.QuantidadeAvaliacoes ?? 0);
+        /// <summary>
+        /// Le o curso ja com tudo o que a vitrine mostra. E o retorno de criar e
+        /// editar -- assim o cliente recebe exatamente o mesmo formato da listagem.
+        /// </summary>
+        private async Task<ProjetoDto> ReobterAsync(Guid id, CancellationToken ct)
+        {
+            var dto = await Projetar(_db.Projetos.AsNoTracking().Where(p => p.Id == id)).FirstOrDefaultAsync(ct)
+                ?? throw new KeyNotFoundException($"Projeto {id} nao encontrado.");
+            await PreencherProfessoresAsync(new[] { dto }, ct);
+            return dto;
+        }
+
+        /// <summary>Categorias distintas dos cursos visiveis, em ordem alfabetica.</summary>
+        public async Task<IReadOnlyList<string>> CategoriasAsync(EscopoUsuario escopo, CancellationToken ct = default)
+        {
+            var visiveis = Escopo.ProjetosVisiveis(_db, escopo);
+            return await _db.Projetos.AsNoTracking()
+                .Where(p => visiveis.Contains(p.Id) && p.Categoria != null && p.Categoria != "")
+                .Select(p => p.Categoria!)
+                .Distinct()
+                .OrderBy(c => c)
+                .ToListAsync(ct);
+        }
+
+        /// <summary>
+        /// Valida os professores co-atuantes: existem, estao ativos, sao
+        /// PROFESSOR e NAO sao o dono do curso (o dono entra automaticamente).
+        /// Devolve os ids distintos e limpos.
+        /// </summary>
+        private async Task<List<Guid>> ResolverProfessoresAsync(List<Guid> pedidos, Guid projetoId, CancellationToken ct)
+        {
+            var donoId = await _db.Projetos.AsNoTracking().Where(p => p.Id == projetoId).Select(p => p.ProfessorId).FirstAsync(ct);
+
+            var ids = pedidos.Distinct().Where(id => id != donoId).ToList();
+            if (ids.Count == 0) return ids;
+
+            var existentes = await _db.Usuarios.AsNoTracking()
+                .Where(u => ids.Contains(u.Id) && u.Ativo && u.Perfil == "PROFESSOR")
+                .Select(u => u.Id)
+                .ToListAsync(ct);
+
+            var invalidos = ids.Except(existentes).ToList();
+            if (invalidos.Count > 0)
+                throw new ArgumentException("Professor(es) informado(s) nao existe(m) ou nao e(sao) PROFESSOR.");  // -> 400
+            return ids;
+        }
+
+        private static decimal? ValidarCarga(decimal? carga, decimal maximo, string alvo)
+        {
+            if (carga is null) return null;
+            if (carga < 0 || carga > maximo)
+                throw new ArgumentException($"Carga horaria do {alvo} deve estar entre 0 e {maximo} horas.");
+            // Arredonda em 1 decimal (hora com 6 minutos de precisao) para nao
+            // gravar 1.666666... e exibir "1.7h" como se fosse o informado.
+            return Math.Round(carga.Value, 1, MidpointRounding.AwayFromZero);
+        }
+
+        /// <summary>
+        /// Categoria e rotulo: Title Case ("informatica" e "INFORMATICA" viram o
+        /// mesmo artigo no filtro) e vazio vira nulo.
+        /// </summary>
+        private static string? NormalizarCategoria(string? categoria)
+        {
+            var valor = Limpar(categoria);
+            if (valor is null) return null;
+            if (valor.Length > 60)
+                throw new ArgumentException("Categoria deve ter no maximo 60 caracteres.");
+            return System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(valor.ToLowerInvariant());
         }
 
         private static string? Limpar(string? valor) =>
@@ -211,12 +384,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             return valor.ToUpperInvariant();
         }
 
-        private static ProjetoDto MontarDto(Projeto p, double media, int avaliacoes) => new()
-        {
-            Id = p.Id, Nome = p.Nome, Descricao = p.Descricao, Preco = p.Preco,
-            ImagemCapaFileId = p.ImagemCapaFileId, Cor = p.Cor, Ativo = p.Ativo,
-            MediaAvaliacao = media, QuantidadeAvaliacoes = avaliacoes
-        };
+
     }
 
     // =========================================================================

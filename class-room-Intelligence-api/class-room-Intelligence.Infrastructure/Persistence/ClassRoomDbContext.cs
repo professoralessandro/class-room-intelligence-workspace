@@ -26,6 +26,7 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
         public DbSet<Classe> Classes => Set<Classe>();
         public DbSet<Matricula> Matriculas => Set<Matricula>();
         public DbSet<AlunoProjeto> AlunoProjetos => Set<AlunoProjeto>();
+        public DbSet<ProjetoProfessor> ProjetoProfessores => Set<ProjetoProfessor>();
         public DbSet<Aula> Aulas => Set<Aula>();
         public DbSet<AulaMaterial> AulaMateriais => Set<AulaMaterial>();
         public DbSet<AulaComentario> AulaComentarios => Set<AulaComentario>();
@@ -62,6 +63,8 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
                 e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
                 // Preco e dinheiro: decimal(10,2), nunca double.
                 e.Property(x => x.Preco).HasColumnType("decimal(10,2)");
+                // Carga em HORAS com 1 decimal (6,1 aceita ate 99999.9 h).
+                e.Property(x => x.CargaHoraria).HasPrecision(6, 1);
                 e.HasMany(x => x.Classes)
                     .WithOne(x => x.Projeto)
                     .HasForeignKey(x => x.ProjetoId)
@@ -84,6 +87,21 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
                 e.HasOne<Usuario>()
                     .WithMany()
                     .HasForeignKey(x => x.AlunoId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<ProjetoProfessor>(e =>
+            {
+                // Um professor so co-atura um curso UMA vez.
+                e.HasIndex(x => new { x.ProjetoId, x.ProfessorId }).IsUnique();
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                e.HasOne(x => x.Projeto)
+                    .WithMany(x => x.Professores)
+                    .HasForeignKey(x => x.ProjetoId)
+                    .OnDelete(DeleteBehavior.Cascade);   // vinculo morre com o curso (diferente das classes)
+                e.HasOne<Usuario>()
+                    .WithMany()
+                    .HasForeignKey(x => x.ProfessorId)
                     .OnDelete(DeleteBehavior.Restrict);
             });
 
@@ -118,6 +136,8 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
                 // Uma aula por data dentro da classe (DataAula duplicada -> 409).
                 e.HasIndex(x => new { x.ClasseId, x.DataAula }).IsUnique();
                 e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                // Mesma precisao da carga do curso: decimal em horas.
+                e.Property(x => x.CargaHoraria).HasPrecision(6, 1);
                 e.HasOne(x => x.Classe)
                     .WithMany(x => x.Aulas)
                     .HasForeignKey(x => x.ClasseId)

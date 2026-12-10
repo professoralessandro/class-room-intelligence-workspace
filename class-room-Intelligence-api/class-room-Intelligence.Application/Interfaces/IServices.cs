@@ -24,9 +24,13 @@ namespace ClassRoomIntelligence.Application.Interfaces
 
     public interface IProjetoService
     {
-        Task<IReadOnlyList<ProjetoDto>> ListarAsync(EscopoUsuario escopo, CancellationToken ct = default);
+        /// <summary>Cursos visiveis; <paramref name="categoria"/> nulo = todas.</summary>
+        Task<IReadOnlyList<ProjetoDto>> ListarAsync(EscopoUsuario escopo, string? categoria = null, CancellationToken ct = default);
         Task<ProjetoDto> CriarAsync(ProjetoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
         Task<ProjetoDto> AtualizarAsync(Guid id, ProjetoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+
+        /// <summary>Categorias distintas dos cursos visiveis (para o filtro da tela).</summary>
+        Task<IReadOnlyList<string>> CategoriasAsync(EscopoUsuario escopo, CancellationToken ct = default);
     }
 
     public interface IClasseService

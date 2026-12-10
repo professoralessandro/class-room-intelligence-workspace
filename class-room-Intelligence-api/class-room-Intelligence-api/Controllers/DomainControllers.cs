@@ -14,8 +14,13 @@ namespace ClassRoomIntelligence.Api.Controllers
         public ProjetosController(IProjetoService service) => _service = service;
 
         [HttpGet]
-        public async Task<ActionResult<IReadOnlyList<ProjetoDto>>> Listar(CancellationToken ct)
-            => Ok(await _service.ListarAsync(Escopo, ct));
+        public async Task<ActionResult<IReadOnlyList<ProjetoDto>>> Listar([FromQuery] string? categoria, CancellationToken ct)
+            => Ok(await _service.ListarAsync(Escopo, categoria, ct));
+
+        /// <summary>Valores para o filtro da vitrine (ex.: Matematica, Informatica).</summary>
+        [HttpGet("categorias")]
+        public async Task<ActionResult<IReadOnlyList<string>>> Categorias(CancellationToken ct)
+            => Ok(await _service.CategoriasAsync(Escopo, ct));
 
         [HttpPost]
         public async Task<ActionResult<ProjetoDto>> Criar([FromBody] ProjetoRequestDto dto, CancellationToken ct)

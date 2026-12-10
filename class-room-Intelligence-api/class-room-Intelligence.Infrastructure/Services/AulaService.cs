@@ -139,6 +139,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 Titulo = dto.Titulo.Trim(),
                 Conteudo = dto.Conteudo,
                 DataAula = data,
+                CargaHoraria = ValidarCarga(dto.CargaHoraria),
                 Materiais = dto.Materiais.Select((m, i) => new AulaMaterial
                 {
                     Tipo = m.Tipo,
@@ -178,6 +179,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             aula.Titulo = dto.Titulo.Trim();
             aula.Conteudo = dto.Conteudo;
             aula.DataAula = dto.DataAula.Date;
+            aula.CargaHoraria = ValidarCarga(dto.CargaHoraria);
 
             // Materiais: substitui o conjunto (mais simples que diff e o volume e
             // pequeno). NAO apaga o arquivo na Storage -- a exclusao logica da
@@ -237,6 +239,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 Titulo = a.Titulo,
                 Conteudo = a.Conteudo,
                 DataAula = a.DataAula,
+                CargaHoraria = a.CargaHoraria,
                 Ativo = a.Ativo,
                 ParaTurmaInteira = !a.Destinatarios.Any(),
                 AlunosDestinatarios = a.Destinatarios.Select(d => d.AlunoId).ToList(),
@@ -250,5 +253,17 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                                                .Average(p => (double?)p.Nota) ?? 0,
                 QuantidadeAvaliacoes = _db.AulaProgressos.Count(p => p.AulaId == a.Id && p.Ativo && p.Nota != null)
             });
+
+        /// <summary>
+        /// Carga da aula em horas, com 1 decimal. Null = nao informada (o card
+        /// nao mostra carga). Mesmo criterio do curso, faixa 0..999.
+        /// </summary>
+        private static decimal? ValidarCarga(decimal? carga)
+        {
+            if (carga is null) return null;
+            if (carga < 0 || carga > 999)
+                throw new ArgumentException("Carga horaria da aula deve estar entre 0 e 999 horas.");
+            return Math.Round(carga.Value, 1, MidpointRounding.AwayFromZero);
+        }
     }
 }

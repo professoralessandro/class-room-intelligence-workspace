@@ -15,6 +15,7 @@ import {
   MeuPerfil,
   Perfil,
   Projeto,
+  ProjetoPayload,
   UsuarioCriado,
   UsuarioPayload,
   Visibilidade,
@@ -28,13 +29,20 @@ export class ApiService {
   private readonly http = inject(HttpClient);
 
   // ---------------- Projetos ----------------
-  listarProjetos() {
-    return this.http.get<Projeto[]>(`${base}/projetos`);
+  /** Vitrine. `categoria` filtra o catalogo (comparacao sem caixa). */
+  listarProjetos(categoria?: string | null) {
+    let p = new HttpParams();
+    if (categoria) p = p.set('categoria', categoria);
+    return this.http.get<Projeto[]>(`${base}/projetos`, { params: p });
   }
-  criarProjeto(payload: { nome: string; descricao?: string; preco?: number | null; imagemCapaFileId?: string | null; cor?: string | null }) {
+  /** Valores para o filtro da vitrine (ex.: Matematica, Informatica). */
+  listarCategorias() {
+    return this.http.get<string[]>(`${base}/projetos/categorias`);
+  }
+  criarProjeto(payload: ProjetoPayload) {
     return this.http.post<Projeto>(`${base}/projetos`, payload);
   }
-  atualizarProjeto(id: Guid, payload: { nome: string; descricao?: string; preco?: number | null; imagemCapaFileId?: string | null; cor?: string | null }) {
+  atualizarProjeto(id: Guid, payload: ProjetoPayload) {
     return this.http.put<Projeto>(`${base}/projetos/${id}`, payload);
   }
 
@@ -71,6 +79,7 @@ export class ApiService {
     titulo: string;
     conteudo: string;
     dataAula: string;
+    cargaHoraria?: number | null;
     alunosDestinatarios: Guid[];
     materiais: Material[];
   }) {

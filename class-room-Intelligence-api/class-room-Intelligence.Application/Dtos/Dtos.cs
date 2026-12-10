@@ -1,6 +1,7 @@
 #region REFERENCES
 using ClassRoomIntelligence.Domain.Entities.ClassRoom;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 #endregion REFERENCES
 
 namespace ClassRoomIntelligence.Application.Dtos
@@ -28,8 +29,39 @@ namespace ClassRoomIntelligence.Application.Dtos
         [MaxLength(9)]
         public string? Cor { get; set; }
 
+        /// <summary>Resumo curto da oferta (2 a 3 linhas) para o card/detalhe.</summary>
+        [MaxLength(300)]
+        public string? Resumo { get; set; }
+
+        /// <summary>Categoria do catalogo (livre, ate 60). Nula = "Sem categoria".</summary>
+        [MaxLength(60)]
+        public string? Categoria { get; set; }
+
+        /// <summary>Carga horaria do curso em HORAS (ex.: 40.5). Nula = nao informada.</summary>
+        [Range(0, 99999, ErrorMessage = "A carga horaria deve estar entre 0 e 99.999 horas.")]
+        public decimal? CargaHoraria { get; set; }
+
+        /// <summary>
+        /// Professores CO-ATUANTES alem do dono (Usuario.Id). O dono NAO vai nesta
+        /// lista -- ele e o ProfessorId do curso e entra na vitrine automaticamente.
+        /// So o ADMIN troca esta lista (o professor nao se auto-promove).
+        /// </summary>
+        public List<Guid> ProfessorIds { get; set; } = new();
+
         // NAO existe ProfessorId aqui de proposito (RN02). O dono vem do token;
         // um campo no DTO seria um IDOR esperando para acontecer.
+    }
+
+    /// <summary>Professor do curso, como aparece na vitrine/detalhe.</summary>
+    public sealed class ProfessorResumoDto
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; } = string.Empty;
+        public string? Email { get; set; }
+        public string? FotoFileId { get; set; }
+
+        /// <summary>True quando e o dono do curso (o primeiro nome exibido).</summary>
+        public bool Principal { get; set; }
     }
 
     public sealed class ProjetoDto
@@ -49,6 +81,24 @@ namespace ClassRoomIntelligence.Application.Dtos
         /// </summary>
         public double MediaAvaliacao { get; set; }
         public int QuantidadeAvaliacoes { get; set; }
+
+        public string? Resumo { get; set; }
+        public string? Categoria { get; set; }
+        public decimal? CargaHoraria { get; set; }
+
+        /// <summary>Dono primeiro, depois os co-atuantes em ordem de nome.</summary>
+        public List<ProfessorResumoDto> Professores { get; set; } = new();
+
+        /// <summary>
+        /// Dono do curso (Usuario.Id). So uso INTERNO: nao vai no JSON, e o que
+        /// permite anexar o dono aos Professores sem sair do Projetar.
+        /// </summary>
+        [JsonIgnore]
+        public Guid ProfessorId { get; set; }
+
+        /// <summary>Aulas ATIVAS das turmas do curso e a soma das cargas informadas.</summary>
+        public int QuantidadeAulas { get; set; }
+        public decimal CargaHorariaAulas { get; set; }
     }
 
     // =========================================================================
@@ -149,6 +199,10 @@ namespace ClassRoomIntelligence.Application.Dtos
         [Required]
         public DateTime DataAula { get; set; }
 
+        /// <summary>Carga da aula em HORAS (ex.: 1.5). Nula = nao informada.</summary>
+        [Range(0, 999, ErrorMessage = "A carga horaria da aula deve estar entre 0 e 999 horas.")]
+        public decimal? CargaHoraria { get; set; }
+
         /// <summary>Vazio = turma inteira (RN05). Usuario.Id (GUID) de cada aluno.</summary>
         public List<Guid> AlunosDestinatarios { get; set; } = new();
 
@@ -163,6 +217,7 @@ namespace ClassRoomIntelligence.Application.Dtos
         public string Titulo { get; set; } = string.Empty;
         public string Conteudo { get; set; } = string.Empty;
         public DateTime DataAula { get; set; }
+        public decimal? CargaHoraria { get; set; }
         public bool Ativo { get; set; }
         public bool ParaTurmaInteira { get; set; }
         public List<Guid> AlunosDestinatarios { get; set; } = new();

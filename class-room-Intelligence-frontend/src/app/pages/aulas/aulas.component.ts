@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
@@ -20,7 +21,7 @@ import { StorageFilesService } from '../../core/storage-files.service';
 @Component({
   selector: 'app-aulas',
   standalone: true,
-  imports: [ReactiveFormsModule, FormsModule],
+  imports: [ReactiveFormsModule, FormsModule, DecimalPipe],
   template: `
     <div class="stack">
       <header class="between">
@@ -103,7 +104,7 @@ import { StorageFilesService } from '../../core/storage-files.service';
                   </div>
                   <div>
                     <h3>{{ a.titulo }}</h3>
-                    <span class="muted small">{{ a.classeNome }} · {{ a.materiais.length }} material(is)</span>
+                    <span class="muted small">{{ a.classeNome }} · {{ a.materiais.length }} material(is)@if (a.cargaHoraria) { · {{ a.cargaHoraria | number:'1.0-1' }}h }</span>
                   </div>
                 </div>
                 <div class="row">
@@ -287,12 +288,19 @@ import { StorageFilesService } from '../../core/storage-files.service';
             }
           </div>
 
-          <div class="field">
-            <label for="data">Data da aula</label>
-            <input id="data" class="input" type="date" formControlName="dataAula" />
-            @if (form.controls.dataAula.touched && form.controls.dataAula.invalid) {
-              <span class="erro-campo">Informe a data.</span>
-            }
+          <div class="row">
+            <div class="field grow">
+              <label for="data">Data da aula</label>
+              <input id="data" class="input" type="date" formControlName="dataAula" />
+              @if (form.controls.dataAula.touched && form.controls.dataAula.invalid) {
+                <span class="erro-campo">Informe a data.</span>
+              }
+            </div>
+            <div class="field grow">
+              <label for="carga-aula">Carga horaria (h)</label>
+              <input id="carga-aula" class="input" type="number" min="0" max="999" step="0.5"
+                     formControlName="cargaHoraria" placeholder="Ex.: 1.5" />
+            </div>
           </div>
 
           <div class="field">
@@ -530,6 +538,8 @@ export class AulasComponent {
     classeId: [null as Guid | null, [Validators.required]],
     titulo: ['', [Validators.required, Validators.maxLength(200)]],
     dataAula: ['', [Validators.required]],
+    // Carga da aula em horas (ex.: 1.5). Vazio = nao informada.
+    cargaHoraria: [null as number | null, [Validators.min(0), Validators.max(999)]],
     conteudo: ['', [Validators.required]],
   });
 
@@ -675,7 +685,7 @@ export class AulasComponent {
   }
 
   abrirFormulario(): void {
-    this.form.reset({ classeId: this.classeFiltro(), titulo: '', dataAula: '', conteudo: '' });
+    this.form.reset({ classeId: this.classeFiltro(), titulo: '', dataAula: '', cargaHoraria: null, conteudo: '' });
     if (this.classeFiltro()) this.aoTrocarTurma(this.classeFiltro());
     this.materiais.set([]);
     this.destinatarios.set([]);
@@ -769,6 +779,7 @@ export class AulasComponent {
       // YYYY-MM-DD: DateTime do C# recebe isso como meia-noite; enviar o
       // ISO completo com fuso deslocaria a data em um dia.
       dataAula: v.dataAula,
+      cargaHoraria: v.cargaHoraria && v.cargaHoraria > 0 ? v.cargaHoraria : null,
       alunosDestinatarios: this.modoDestino() === 'alunos' ? this.destinatarios() : [],
       materiais: this.materiais(),
     }).subscribe({

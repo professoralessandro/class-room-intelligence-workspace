@@ -54,6 +54,13 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         [Required]
         public DateTime DataAula { get; set; }
 
+        /// <summary>
+        /// Carga horaria DA AULA, em horas (ex.: 1.5 = 1h30). Nula = nao informada
+        /// (o card simplesmente nao mostra a carga). Separada da carga do curso:
+        /// a curso e a soma; a aula e o que se passa em cada encontro.
+        /// </summary>
+        public decimal? CargaHoraria { get; set; }
+
         public bool Ativo { get; set; } = true;
 
         public Classe? Classe { get; set; }

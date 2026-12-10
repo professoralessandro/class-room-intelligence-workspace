@@ -4,7 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { mensagemErro } from '../../core/auth.interceptor';
-import { AlunoResumo, Classe, Guid, Projeto, UsuarioCriado } from '../../core/models';
+import { AlunoResumo, Classe, Guid, Projeto, ProjetoPayload, UsuarioCriado } from '../../core/models';
 import { StorageFilesService } from '../../core/storage-files.service';
 
 /** Cores sugeridas para o professor (a gravacao aceita qualquer #RRGGBB). */
@@ -38,6 +38,17 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
       @if (erro()) { <div class="alert alert-erro" role="alert">{{ erro() }}</div> }
       @if (aviso()) { <div class="alert alert-ok" role="status">{{ aviso() }}</div> }
 
+      @if (categorias().length > 0) {
+        <div class="categorias" role="group" aria-label="Filtrar por categoria">
+          <button class="chip" type="button" [class.ativa]="!categoriaAtiva()"
+                  (click)="filtrarCategoria(null)">Todos</button>
+          @for (cat of categorias(); track cat) {
+            <button class="chip" type="button" [class.ativa]="categoriaAtiva() === cat"
+                    (click)="filtrarCategoria(cat)">{{ cat }}</button>
+          }
+        </div>
+      }
+
       @if (carregando()) {
         <div class="grid">
           <div class="skeleton" style="height:132px"></div>
@@ -46,7 +57,11 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
       } @else if (projetos().length === 0) {
         <div class="vazio">
           <strong>Nenhum projeto ainda</strong>
-          Crie o primeiro: nele ficam as turmas e as aulas.
+          @if (categoriaAtiva()) {
+            Nenhum curso nesta categoria. <button class="btn btn-ghost btn-sm" type="button" (click)="filtrarCategoria(null)">Ver todos</button>
+          } @else {
+            Crie o primeiro: nele ficam as turmas e as aulas.
+          }
         </div>
       } @else {
         <div class="grid">
@@ -59,6 +74,7 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
               <div class="capa" [class.com-imagem]="!!imagemDoCurso(p)"
                    [style.background-image]="capaFundo(p)">
                 <span class="selo">{{ p.ativo ? 'Curso' : 'Inativo' }}</span>
+                @if (p.categoria) { <span class="selo-categoria">{{ p.categoria }}</span> }
                 @if (auth.podeGerenciar()) {
                   <button class="btn btn-ghost btn-sm editar-curso" type="button"
                           (click)="$event.stopPropagation(); editar(p)" aria-label="Editar curso">✎ Editar</button>
@@ -75,10 +91,17 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
 
               <div class="corpo">
                 <h3>{{ p.nome }}</h3>
-                @if (p.descricao) {
-                  <p class="small descricao">{{ p.descricao }}</p>
+                @if (p.resumo || p.descricao) {
+                  <p class="small descricao">{{ p.resumo || p.descricao }}</p>
                 } @else {
                   <p class="small descricao sem-descricao">Sem descricao cadastrada.</p>
+                }
+
+                @if (professoresDoCurso(p); as equipe) {
+                  <p class="equipe small" [title]="equipe">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    {{ equipe }}
+                  </p>
                 }
 
                 <div class="avaliacao" [attr.aria-label]="'Avaliacao ' + (p.mediaAvaliacao | number:'1.1-1') + ' de 5'">
@@ -104,6 +127,12 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
                     {{ p.quantidadeClasses }} turma(s)
                   </span>
+                  @if (p.cargaHoraria) {
+                    <span class="contagem" title="Carga horaria declarada do curso">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                      {{ p.cargaHoraria | number:'1.0-1' }}h
+                    </span>
+                  }
                 </div>
               </div>
             </article>
@@ -113,6 +142,32 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
 
       @if (projetoSelecionado(); as p) {
         <section class="card painel">
+          <!-- Detalhes do curso: resumo, categoria, equipe e carga. -->
+          @if (p.resumo || p.descricao) {
+            <p class="small detalhe-curso">{{ p.resumo || p.descricao }}</p>
+          }
+          <div class="metas">
+            @if (p.categoria) { <span class="badge badge-neutral">{{ p.categoria }}</span> }
+            @if (p.cargaHoraria) { <span class="badge badge-neutral">Carga {{ p.cargaHoraria | number:'1.0-1' }}h</span> }
+            <span class="badge badge-neutral" [title]="'Soma das cargas informadas nas aulas ativas do curso'">
+              {{ p.quantidadeAulas }} aula(s) · {{ p.cargaHorariaAulas | number:'1.0-1' }}h nas aulas
+            </span>
+          </div>
+          @if (p.professores.length > 0) {
+            <div class="equipe-curso">
+              <strong class="small">Quem da o curso</strong>
+              <ul class="lista-professores">
+                @for (prof of p.professores; track prof.id) {
+                  <li>
+                    <span class="avatar sm">{{ prof.nome.charAt(0) }}</span>
+                    <span class="small">{{ prof.nome }}</span>
+                    @if (prof.principal) { <span class="badge badge-ok">Responsavel</span> }
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+
           <div class="between">
             <div>
               <h2>Turmas de {{ p.nome }}</h2>
@@ -226,9 +281,31 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
           </div>
 
           <div class="field">
+            <label for="resumo">Resumo</label>
+            <textarea id="resumo" class="textarea" formControlName="resumo" rows="2"
+                      placeholder="2 a 3 linhas que aparecem no card e no topo do detalhe"></textarea>
+          </div>
+
+          <div class="field">
             <label for="desc">Descricao</label>
             <textarea id="desc" class="textarea" formControlName="descricao"
                       placeholder="O que este curso cobre, para quem e o diferencial"></textarea>
+          </div>
+
+          <div class="row">
+            <div class="field grow">
+              <label for="categoria">Categoria</label>
+              <input id="categoria" class="input" formControlName="categoria" list="categorias-list"
+                     placeholder="Ex.: Matematica" />
+              <datalist id="categorias-list">
+                @for (cat of categorias(); track cat) { <option [value]="cat"></option> }
+              </datalist>
+            </div>
+            <div class="field grow">
+              <label for="carga">Carga (h)</label>
+              <input id="carga" class="input" type="number" min="0" step="0.5" formControlName="cargaHoraria"
+                     placeholder="Ex.: 40" />
+            </div>
           </div>
 
           <!-- Capa: upload para a Storage API; guardamos so o fileId (RN07). -->
@@ -275,6 +352,32 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
               }
             </div>
           </div>
+
+          <!-- Equipe: SO o ADMIN troca quem da o curso (RN19). O dono vem do
+               token e nao entra aqui. -->
+          @if (auth.ehAdmin()) {
+            <div class="field">
+              <label>Professores do curso</label>
+              <p class="hint" style="margin:.2rem 0 .5rem">
+                Voce e o responsavel pelo curso. Marque colegas que tambem dao aula nele.
+              </p>
+              @if (professoresDisponiveis().length === 0) {
+                <p class="hint">Nenhum outro professor cadastrado.</p>
+              } @else {
+                <ul class="lista-check">
+                  @for (prof of professoresDisponiveis(); track prof.id) {
+                    <li>
+                      <label class="check">
+                        <input type="checkbox" [checked]="equipe().has(prof.id)"
+                               (change)="alternarProfessor(prof.id, $event)" />
+                        <span>{{ prof.nome }}</span>
+                      </label>
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          }
 
           <button class="btn btn-primary btn-block" type="submit" [disabled]="salvando() || enviandoCapa()">
             {{ salvando() ? 'Salvando...' : editandoId() ? 'Salvar alteracoes' : 'Criar curso' }}
@@ -342,6 +445,31 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
       text-shadow: 0 2px 10px rgba(0,0,0,.25);
     }
     .sem-descricao { color: var(--ink-3); font-style: italic; }
+    .equipe { margin: 0; color: var(--ink-3); display: flex; align-items: center; gap: .3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .categorias { display: flex; flex-wrap: wrap; gap: .45rem; }
+    .chip {
+      font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer;
+      padding: .3rem .8rem; border-radius: var(--r-full);
+      border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
+    }
+    .chip:hover { border-color: var(--brand); color: var(--brand); }
+    .chip.ativa { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .selo-categoria {
+      position: absolute; left: .75rem; top: 2.35rem; z-index: 1; padding: .15rem .55rem;
+      border-radius: var(--r-full); background: rgba(15,23,42,.55); color: #fff;
+      font-size: .7rem; font-weight: 700; letter-spacing: .03em; backdrop-filter: blur(4px);
+    }
+
+    .detalhe-curso { margin: 0 0 .85rem; color: var(--ink-2); }
+    .metas { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: 1rem; }
+    .equipe-curso { display: flex; flex-direction: column; gap: .5rem; margin-bottom: 1.25rem; }
+    .lista-professores { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+    .lista-professores li { display: flex; align-items: center; gap: .45rem; }
+
+    .lista-check { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .35rem; }
+    .lista-check li { padding: .45rem .6rem; border: 1px solid var(--line); border-radius: var(--r-md); background: #fcfdff; }
+    .check { display: flex; align-items: center; gap: .65rem; cursor: pointer; font-size: .88rem; }
     /* Selo e botao ficam ACIMA da capa (z-index). Sem isso a imagem cobre os
        controles e o clique no "Editar" cai na imagem. */
     .selo, .editar-curso { z-index: 1; }
@@ -377,7 +505,7 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
     }
     .nota { font-size: .86rem; }
     .rodape {
-      display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem .5rem;
       margin-top: auto; padding-top: .75rem; border-top: 1px solid var(--line);
     }
     .preco { font-weight: 800; font-size: 1.05rem; color: var(--cor-curso); }
@@ -446,6 +574,13 @@ export class ProjetosComponent {
   readonly paleta = PALETA;
 
   readonly projetos = signal<Projeto[]>([]);
+  readonly categorias = signal<string[]>([]);
+  /** Categoria do filtro da vitrine (null = todos). */
+  readonly categoriaAtiva = signal<string | null>(null);
+  /** Professores do formulario (ADMIN); o ADMIN nao aparece como co-atuante. */
+  readonly professoresDisponiveis = signal<UsuarioCriado[]>([]);
+  /** Co-atuantes marcados no formulario (ids). */
+  readonly equipe = signal<ReadonlySet<Guid>>(new Set());
   readonly turmas = signal<Classe[]>([]);
   readonly alunos = signal<AlunoResumo[]>([]);
   readonly alunosDisponiveis = signal<UsuarioCriado[]>([]);
@@ -477,6 +612,9 @@ export class ProjetosComponent {
   readonly form = this.fb.nonNullable.group({
     nome: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(150)]],
     descricao: ['', [Validators.maxLength(1000)]],
+    resumo: ['', [Validators.maxLength(300)]],
+    categoria: ['', [Validators.maxLength(60)]],
+    carga: [null as number | null, [Validators.min(0), Validators.max(99999)]],
     // O input type=number devolve number|null; 0 e "gratuito", igual a vazio.
     preco: [null as number | null, [Validators.min(0)]],
     cor: ['#4F46E5', [Validators.pattern(/^#[0-9A-Fa-f]{6}$/)]],
@@ -488,20 +626,38 @@ export class ProjetosComponent {
     semestre: ['', [Validators.maxLength(20)]],
   });
 
-  constructor() { this.carregar(); }
+  constructor() {
+    this.carregar();
+    if (this.auth.ehAdmin()) {
+      this.api.listarUsuarios('PROFESSOR').subscribe({
+        next: (us) => this.professoresDisponiveis.set(us),
+        error: () => { /* a equipe e opcional; sem a lista o form continua */ },
+      });
+    }
+  }
 
   carregar(): void {
     this.carregando.set(true);
-    this.api.listarProjetos().subscribe({
+    this.api.listarProjetos(this.categoriaAtiva()).subscribe({
       next: (p) => { this.projetos.set(p); this.carregando.set(false); },
       error: (e) => { this.carregando.set(false); this.erro.set(mensagemErro(e)); },
     });
+    this.api.listarCategorias().subscribe({
+      next: (c) => this.categorias.set(c),
+      error: () => { /* o filtro e um extra; a vitrine segue sem ele */ },
+    });
+  }
+
+  filtrarCategoria(cat: string | null): void {
+    this.categoriaAtiva.set(cat);
+    this.carregar();
   }
 
   abrir(): void {
     this.editandoId.set(null);
     this.imagemCapaFileId.set(null);
-    this.form.reset({ nome: '', descricao: '', preco: null, cor: '#4F46E5' });
+    this.equipe.set(new Set());
+    this.form.reset({ nome: '', descricao: '', resumo: '', categoria: '', carga: null, preco: null, cor: '#4F46E5' });
     this.erroForm.set(null);
     this.drawer.set(true);
   }
@@ -510,9 +666,13 @@ export class ProjetosComponent {
   editar(p: Projeto): void {
     this.editandoId.set(p.id);
     this.imagemCapaFileId.set(p.imagemCapaFileId ?? null);
+    this.equipe.set(new Set(p.professores.filter((x) => !x.principal).map((x) => x.id)));
     this.form.reset({
       nome: p.nome,
       descricao: p.descricao ?? '',
+      resumo: p.resumo ?? '',
+      categoria: p.categoria ?? '',
+      carga: p.cargaHoraria ?? null,
       preco: p.preco ?? null,
       cor: p.cor ?? '#4F46E5',
     });
@@ -526,15 +686,21 @@ export class ProjetosComponent {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.salvando.set(true);
     this.erroForm.set(null);
-    const { nome, descricao, preco, cor } = this.form.getRawValue();
-    const payload = {
+    const { nome, descricao, resumo, categoria, carga, preco, cor } = this.form.getRawValue();
+    const payload: ProjetoPayload = {
       nome: nome.trim(),
       descricao: descricao?.trim() || undefined,
+      resumo: resumo?.trim() || null,
+      categoria: categoria?.trim() || null,
+      cargaHoraria: carga && carga > 0 ? carga : null,
       // 0 ou vazio = gratuito (null no backend).
       preco: preco && preco > 0 ? preco : null,
       imagemCapaFileId: this.imagemCapaFileId(),
       cor,
     };
+    // A equipe so vai no corpo para o ADMIN: o servico ignora a lista vinda do
+    // professor (RN19), mas nem vale envia-la.
+    if (this.auth.ehAdmin()) payload.professorIds = [...this.equipe()];
 
     const id = this.editandoId();
     const req$ = id ? this.api.atualizarProjeto(id, payload) : this.api.criarProjeto(payload);
@@ -620,6 +786,20 @@ export class ProjetosComponent {
   percentualEstrelas(media: number): number {
     const m = Math.min(5, Math.max(0, media || 0));
     return (m / 5) * 100;
+  }
+
+  /** Nomes da equipe do curso: dono primeiro, depois os co-atuantes. */
+  professoresDoCurso(p: Projeto): string {
+    return (p.professores ?? []).map((x) => x.nome).join(' · ');
+  }
+
+  alternarProfessor(id: Guid, ev: Event): void {
+    const marcado = (ev.target as HTMLInputElement).checked;
+    this.equipe.update((atual) => {
+      const novo = new Set(atual);
+      if (marcado) novo.add(id); else novo.delete(id);
+      return novo;
+    });
   }
 
   selecionar(p: Projeto): void {

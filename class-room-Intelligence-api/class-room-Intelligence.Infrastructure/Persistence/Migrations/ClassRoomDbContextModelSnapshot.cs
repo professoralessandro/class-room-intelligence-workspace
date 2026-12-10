@@ -103,6 +103,10 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.Property<bool>("Ativo")
                         .HasColumnType("bit");
 
+                    b.Property<decimal?>("CargaHoraria")
+                        .HasPrecision(6, 1)
+                        .HasColumnType("decimal(6,1)");
+
                     b.Property<Guid>("ClasseId")
                         .HasColumnType("uniqueidentifier");
 
@@ -421,6 +425,14 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.Property<bool>("Ativo")
                         .HasColumnType("bit");
 
+                    b.Property<decimal?>("CargaHoraria")
+                        .HasPrecision(6, 1)
+                        .HasColumnType("decimal(6,1)");
+
+                    b.Property<string>("Categoria")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
                     b.Property<string>("Cor")
                         .HasMaxLength(9)
                         .HasColumnType("nvarchar(9)");
@@ -450,12 +462,44 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ProfessorId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Resumo")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ProfessorId", "Nome")
                         .IsUnique();
 
                     b.ToTable("Projetos", "ESCOLA");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.ProjetoProfessor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DataCadastro")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<Guid>("ProfessorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProjetoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfessorId");
+
+                    b.HasIndex("ProjetoId", "ProfessorId")
+                        .IsUnique();
+
+                    b.ToTable("ProjetoProfessores", "ESCOLA");
                 });
 
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.Usuarios.LogAuditoria", b =>
@@ -703,6 +747,23 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.Navigation("Classe");
                 });
 
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.ProjetoProfessor", b =>
+                {
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.Usuarios.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("ProfessorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.Projeto", "Projeto")
+                        .WithMany("Professores")
+                        .HasForeignKey("ProjetoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Projeto");
+                });
+
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.Aula", b =>
                 {
                     b.Navigation("Comentarios");
@@ -724,6 +785,8 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.Navigation("Alunos");
 
                     b.Navigation("Classes");
+
+                    b.Navigation("Professores");
                 });
 #pragma warning restore 612, 618
         }

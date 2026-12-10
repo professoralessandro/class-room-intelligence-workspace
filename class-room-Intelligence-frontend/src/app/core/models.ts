@@ -35,6 +35,41 @@ export interface Projeto {
   /** Avaliacao do curso (media das notas das aulas) e quantas avaliacoes. */
   mediaAvaliacao: number;
   quantidadeAvaliacoes: number;
+  /** Resumo curto do curso (card e topo do detalhe). */
+  resumo?: string | null;
+  /** Categoria/filtro do catalogo ("Matematica", "Informatica"...). */
+  categoria?: string | null;
+  /** Carga horaria declarada do curso, em horas. */
+  cargaHoraria?: number | null;
+  /** Dono primeiro (principal=true), depois os co-atuantes por nome. */
+  professores: ProfessorResumo[];
+  /** Aulas ativas do curso e a soma das cargas informadas nelas. */
+  quantidadeAulas: number;
+  cargaHorariaAulas: number;
+}
+
+/** Professor de um curso, como aparece na vitrine/detalhe. */
+export interface ProfessorResumo {
+  id: Guid;
+  nome: string;
+  email?: string | null;
+  fotoFileId?: string | null;
+  /** true quando e o dono do curso. */
+  principal: boolean;
+}
+
+/** Corpo de criacao/edicao de curso. */
+export interface ProjetoPayload {
+  nome: string;
+  descricao?: string;
+  resumo?: string | null;
+  categoria?: string | null;
+  cargaHoraria?: number | null;
+  preco?: number | null;
+  imagemCapaFileId?: string | null;
+  cor?: string | null;
+  /** Co-atuantes ALEM do dono. So o ADMIN troca esta lista. */
+  professorIds?: Guid[];
 }
 
 export interface Classe {
@@ -84,6 +119,8 @@ export interface Aula {
   titulo: string;
   conteudo: string;
   dataAula: string;
+  /** Carga da aula em horas (nula = nao informada). */
+  cargaHoraria?: number | null;
   ativo: boolean;
   paraTurmaInteira: boolean;
   alunosDestinatarios: Guid[];
