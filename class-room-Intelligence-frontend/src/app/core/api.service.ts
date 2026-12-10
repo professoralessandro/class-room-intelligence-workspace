@@ -24,6 +24,22 @@ import {
 
 const base = environment.apiUrl;
 
+/** Corpo de criacao/edicao de aula (o mesmo nos dois: o PUT substitui o conjunto). */
+export interface AulaPayload {
+  classeId: Guid;
+  titulo: string;
+  conteudo: string;
+  dataAula: string;
+  cargaHoraria?: number | null;
+  /** Estreia: imediata ou numa data (exatamente uma das duas). */
+  estreiaImediata: boolean;
+  dataEstreia?: string | null;
+  /** Professores da aula (ids da equipe do curso). Vazio = equipe do curso. */
+  professorIds?: Guid[];
+  alunosDestinatarios: Guid[];
+  materiais: Material[];
+}
+
 /** Cliente HTTP do dominio. Um metodo por endpoint do backend. */
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -85,21 +101,16 @@ export class ApiService {
   obterAula(id: Guid) {
     return this.http.get<Aula>(`${base}/aulas/${id}`);
   }
-  criarAula(payload: {
-    classeId: Guid;
-    titulo: string;
-    conteudo: string;
-    dataAula: string;
-    cargaHoraria?: number | null;
-    /** Estreia: imediata ou numa data (exatamente uma das duas). */
-    estreiaImediata: boolean;
-    dataEstreia?: string | null;
-    /** Professores da aula (ids da equipe do curso). Vazio = equipe do curso. */
-    professorIds?: Guid[];
-    alunosDestinatarios: Guid[];
-    materiais: Material[];
-  }) {
+  criarAula(payload: AulaPayload) {
     return this.http.post<Aula>(`${base}/aulas`, payload);
+  }
+  /**
+   * Edita a aula (CRI-011). Mesmo corpo do criar: o servidor substitui
+   * materiais e professores. A autoridade e dele -- professor so nas classes
+   * dele, ADMIN em qualquer uma (403/404 caso contrario).
+   */
+  atualizarAula(id: Guid, payload: AulaPayload) {
+    return this.http.put<Aula>(`${base}/aulas/${id}`, payload);
   }
   desativarAula(id: Guid) {
     return this.http.delete<void>(`${base}/aulas/${id}`);

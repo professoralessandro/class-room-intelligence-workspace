@@ -332,17 +332,27 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             aula.CargaHoraria = ValidarCarga(dto.CargaHoraria);
             (aula.EstreiaImediata, aula.DataEstreia) = ResolverEstreia(dto);
 
-            // Professores da aula: substitui o conjunto (mesma logica dos
-            // materiais -- volume pequeno, diff nao paga).
+            // Professores da aula: substitui o conjunto. Mesma regra dos
+            // materiais: so o DbSet, nunca a colecao de navegacao.
             var professoresDaAula = await ResolverProfessoresDaAulaAsync(aula.ClasseId, dto.ProfessorIds, ct);
-            _db.AulaProfessores.RemoveRange(aula.Professores);
-            aula.Professores = professoresDaAula.Select(p => new AulaProfessor { AulaId = aula.Id, ProfessorId = p }).ToList();
+            foreach (var vinculo in aula.Professores.ToList())
+                _db.AulaProfessores.Remove(vinculo);
+            _db.AulaProfessores.AddRange(
+                professoresDaAula.Select(p => new AulaProfessor { AulaId = aula.Id, ProfessorId = p }));
 
             // Materiais: substitui o conjunto (mais simples que diff e o volume e
             // pequeno). NAO apaga o arquivo na Storage -- a exclusao logica da
             // aula tambem nao apaga; limpeza de orfaos e rotina separada.
-            _db.AulaMateriais.RemoveRange(aula.Materiais);
-            aula.Materiais = dto.Materiais.Select((m, i) => new AulaMaterial
+            //
+            // ATENCAO: NAO mexer em `aula.Materiais` (a colecao de navegacao).
+            // Limpar/atribuir a colecao faz o EF descartar o Remove das linhas
+            // antigas -- elas viram "detached" e o DELETE nao acha a linha
+            // (DbUpdateConcurrencyException: esperava 1, afetou 0). O caminho
+            // seguro e marcar o Remove no DbSet e inserir as novas com AulaId.
+            foreach (var material in aula.Materiais.ToList())
+                _db.AulaMateriais.Remove(material);
+
+            var novosMateriais = dto.Materiais.Select((m, i) => new AulaMaterial
             {
                 AulaId = aula.Id,
                 Tipo = m.Tipo,
@@ -352,6 +362,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 Descricao = m.Descricao,
                 Ordem = i
             }).ToList();
+            _db.AulaMateriais.AddRange(novosMateriais);
 
             // Destinatarios: edicao NAO reescreve quem ja recebeu (mesma logica do
             // contrato assinado do balcao). So sao recalculados na criacao.

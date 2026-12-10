@@ -127,6 +127,8 @@ import { StorageFilesService } from '../../core/storage-files.service';
                     {{ aulaAberta()?.id === a.id ? 'Fechar' : 'Abrir' }}
                   </button>
                   @if (auth.podeGerenciar()) {
+                    <button class="btn btn-ghost btn-sm" type="button" (click)="editar(a)"
+                            aria-label="Editar aula">Editar</button>
                     <button class="btn btn-danger btn-sm" type="button" (click)="desativar(a)"
                             [disabled]="processando()">Remover</button>
                   }
@@ -325,7 +327,7 @@ import { StorageFilesService } from '../../core/storage-files.service';
       <div class="overlay" (click)="fecharFormulario()"></div>
       <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="titulo-aula">
         <div class="between">
-          <h2 id="titulo-aula">Nova aula</h2>
+          <h2 id="titulo-aula">{{ editandoId() ? 'Editar aula' : 'Nova aula' }}</h2>
           <button class="btn btn-ghost btn-sm" type="button" (click)="fecharFormulario()" aria-label="Fechar">✕</button>
         </div>
 
@@ -335,14 +337,21 @@ import { StorageFilesService } from '../../core/storage-files.service';
           <div class="field">
             <label for="turma">Turma</label>
             <select id="turma" class="select" [formControl]="form.controls.classeId"
+                    [class.desabilitado]="!!editandoId()"
+                    [attr.aria-disabled]="editandoId() ? 'true' : null"
                     (change)="aoTrocarTurma(form.controls.classeId.value)">
               <option [ngValue]="null">Selecione...</option>
               @for (g of classesPorProjeto(); track g.projetoId) {
                 <optgroup [label]="g.projetoNome">
-                  @for (c of g.classes; track c.id) { <option [ngValue]="c.id">{{ c.nome }}</option> }
+                  @for (c of g.classes; track c.id) {
+                    <option [ngValue]="c.id" [disabled]="!!editandoId() && c.id !== form.controls.classeId.value">{{ c.nome }}</option>
+                  }
                 </optgroup>
               }
             </select>
+            @if (editandoId()) {
+              <span class="hint">A turma nao muda na edicao -- para outra turma, publique uma aula nova.</span>
+            }
           </div>
 
           <div class="field">
@@ -427,6 +436,9 @@ import { StorageFilesService } from '../../core/storage-files.service';
           @if (modoDestino() === 'alunos') {
             <div class="field">
               <label>Alunos</label>
+              @if (editandoId()) {
+                <span class="hint">Os destinatarios ja nao mudam numa aula publicada.</span>
+              }
               @if (alunosDaTurma().length === 0) {
                 <span class="hint">Selecione a turma para listar os alunos.</span>
               } @else {
@@ -484,7 +496,7 @@ import { StorageFilesService } from '../../core/storage-files.service';
           </div>
 
           <button class="btn btn-primary btn-block" type="submit" [disabled]="salvando()">
-            {{ salvando() ? 'Publicando...' : 'Publicar aula' }}
+            {{ salvando() ? 'Salvando...' : editandoId() ? 'Salvar alteracoes' : 'Publicar aula' }}
           </button>
         </form>
       </aside>
@@ -666,6 +678,14 @@ export class AulasComponent {
   readonly drawer = signal(false);
   readonly salvando = signal(false);
   readonly erroForm = signal<string | null>(null);
+  /** Aula em edicao (null = criando). O formulario e o mesmo nos dois modos. */
+  readonly editandoId = signal<Guid | null>(null);
+  /**
+   * Turma escolhida ANTES de entrar em modo edicao. `editandoId()` tambem e
+   * setado em `editar()` antes de carregar a turma, entao sem este campo o
+   * guarda de `aoTrocarTurma` recusaria a propria turma da aula.
+   */
+  private turmaAnteriorEdicao: Guid | null = null;
 
   readonly modoDestino = signal<'turma' | 'alunos'>('turma');
   // Aluno e uma PESSOA: id GUID. Turma/aula/projeto continuam com id number.
@@ -868,6 +888,7 @@ export class AulasComponent {
   }
 
   abrirFormulario(): void {
+    this.editandoId.set(null);
     this.form.reset({ classeId: this.classeFiltro(), titulo: '', dataAula: '', cargaHoraria: null, estreiaModo: 'agora', dataEstreia: '', conteudo: '' });
     this.professoresAula.set([]);
     this.equipeDaTurma.set([]);
@@ -879,9 +900,48 @@ export class AulasComponent {
     this.erroMaterial.set(null);
     this.drawer.set(true);
   }
-  fecharFormulario(): void { this.drawer.set(false); }
+
+  /**
+   * Abre o formulario em MODO EDICAO, preenchido com a aula (CRI-011).
+   *
+   * A turma NAO e editavel: mover a aula de turma mudaria a matricula e os
+   * destinatarios de quem ja recebeu. Para outra turma, publica-se outra aula.
+   * Destinatarios tambem nao sao reescritos na edicao (regra do servico).
+   */
+  editar(a: Aula): void {
+    // Ordem importa: guarda a turma ANTERIOR, marca o modo edicao e so entao
+    // chama aoTrocarTurma -- que aceita a turma quando ela e a da aula.
+    this.turmaAnteriorEdicao = this.form.controls.classeId.value;
+    this.editandoId.set(a.id);
+    this.erroForm.set(null);
+    this.erroMaterial.set(null);
+
+    this.form.reset({
+      classeId: a.classeId,
+      titulo: a.titulo,
+      dataAula: a.dataAula.slice(0, 10),
+      cargaHoraria: a.cargaHoraria ?? null,
+      estreiaModo: a.estreiaImediata ? 'agora' : 'data',
+      dataEstreia: a.dataEstreia ? a.dataEstreia.slice(0, 10) : '',
+      conteudo: a.conteudo,
+    });
+
+    this.materiais.set((a.materiais ?? []).map((m) => ({ ...m })));
+    this.professoresAula.set((a.professores ?? []).map((p) => p.id));
+    this.turmaAnteriorEdicao = a.classeId;
+    this.aoTrocarTurma(a.classeId);   // carrega equipe e alunos da turma
+
+    this.modoDestino.set(a.paraTurmaInteira ? 'turma' : 'alunos');
+    this.destinatarios.set([...a.alunosDestinatarios]);
+    this.drawer.set(true);
+  }
+  fecharFormulario(): void { this.drawer.set(false); this.editandoId.set(null); }
 
   aoTrocarTurma(id: Guid | null): void {
+    // Na edicao a turma NAO muda (trocar mudaria a matricula de quem ja recebeu).
+    // A unica troca aceita e a que o proprio `editar()` faz, da turma anterior
+    // para a turma da aula.
+    if (this.editandoId() && id !== this.turmaAnteriorEdicao) return;
     this.form.controls.classeId.setValue(id);
     this.alunosDaTurma.set([]);
     this.equipeDaTurma.set([]);
@@ -987,7 +1047,7 @@ export class AulasComponent {
     this.salvando.set(true);
     this.erroForm.set(null);
 
-    this.api.criarAula({
+    const payload = {
       classeId: v.classeId!,
       titulo: v.titulo.trim(),
       conteudo: v.conteudo,
@@ -1000,11 +1060,16 @@ export class AulasComponent {
       professorIds: this.professoresAula(),
       alunosDestinatarios: this.modoDestino() === 'alunos' ? this.destinatarios() : [],
       materiais: this.materiais(),
-    }).subscribe({
+    };
+
+    const id = this.editandoId();
+    const req$ = id ? this.api.atualizarAula(id, payload) : this.api.criarAula(payload);
+
+    req$.subscribe({
       next: () => {
         this.salvando.set(false);
         this.fecharFormulario();
-        this.aviso.set('Aula publicada.');
+        this.aviso.set(id ? 'Aula atualizada.' : 'Aula publicada.');
         this.carregarAulas();
       },
       error: (e) => { this.salvando.set(false); this.erroForm.set(mensagemErro(e)); },
