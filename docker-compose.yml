@@ -75,6 +75,23 @@ services:
       # estar liberada aqui, senao um fetch direto (Swagger UI, teste manual)
       # levaria CORS. Em Development o Program.cs tambem libera 4210/4310.
       Cors__AllowedOrigins__0: http://localhost:${FRONTEND_PORT:-4210}
+      # Lembrete de aula por e-mail (CRI-007). EMAIL_ATIVO=false = envio SIMULADO
+      # (log); para enviar de verdade preencha EMAIL_HOST/USUARIO/SENHA no .env.
+      Email__Ativo: ${EMAIL_ATIVO:-false}
+      Email__Host: ${EMAIL_HOST:-}
+      Email__Porta: ${EMAIL_PORTA:-587}
+      Email__UsarSsl: ${EMAIL_SSL:-true}
+      Email__Usuario: ${EMAIL_USUARIO:-}
+      Email__Senha: ${EMAIL_SENHA:-}
+      Email__Remetente: ${EMAIL_REMETENTE:-no-reply@classroom.local}
+      Email__RemetenteNome: ${EMAIL_REMETENTE_NOME:-Class Room Intelligence}
+      Email__UrlBase: http://localhost:${FRONTEND_PORT:-4210}
+      # Painel do Hangfire (operacao dos jobs). Exige Basic auth; sem senha o
+      # painel nega (fail-closed). Definido em HANGFIRE_DASHBOARD_* no .env.
+      Hangfire__Dashboard__Enabled: "true"
+      Hangfire__Dashboard__Path: /hangfire
+      Hangfire__Dashboard__UserName: ${HANGFIRE_DASHBOARD_USUARIO:-admin}
+      Hangfire__Dashboard__Password: ${HANGFIRE_DASHBOARD_SENHA:-}
     ports:
       - "127.0.0.1:${API_PORT:-5109}:8090"
     depends_on:

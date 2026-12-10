@@ -8,8 +8,10 @@ export default async function run(page) {
 
   return await page.evaluate(async () => {
     const H = { 'Content-Type': 'application/json' };
-    const login = await (await fetch('/api/auth/login', { method: 'POST', headers: H,
-      body: JSON.stringify({ email: 'admin@classroom.local', senha: 'ClassRoom-Admin-2026!' }) })).json();
+    const login = await (await fetch('/api/auth/login', {
+      method: 'POST', headers: H,
+      body: JSON.stringify({ email: 'admin@classroom.local', senha: 'ClassRoom-Admin-2026!' })
+    })).json();
     const A = { ...H, Authorization: 'Bearer ' + login.token };
 
     const projetos = await (await fetch('/api/projetos', { headers: A })).json();
@@ -22,19 +24,27 @@ export default async function run(page) {
     // Aluno novo (email unico).
     const email = 'aluno' + Date.now() + '@qa.local';
     const senha = 'Aluno@123456';
-    const criarAluno = await fetch('/api/usuarios', { method: 'POST', headers: A,
-      body: JSON.stringify({ nome: 'Aluno QA Estreia', email, senha, perfil: 'ALUNO',
-        projetoIds: [curso.id], telefone: '5511999990000' }) });
+    const criarAluno = await fetch('/api/usuarios', {
+      method: 'POST', headers: A,
+      body: JSON.stringify({
+        nome: 'Aluno QA Estreia', email, senha, perfil: 'ALUNO',
+        projetoIds: [curso.id], telefone: '5511999990000'
+      })
+    });
     const aluno = await criarAluno.json();
     if (!criarAluno.ok) return { erroCriarAluno: criarAluno.status, detalhe: aluno };
 
     // Matricula na turma.
-    await fetch('/api/classes/' + classeId + '/matriculas', { method: 'POST', headers: A,
-      body: JSON.stringify({ alunoId: aluno.id }) });
+    await fetch('/api/classes/' + classeId + '/matriculas', {
+      method: 'POST', headers: A,
+      body: JSON.stringify({ alunoId: aluno.id })
+    });
 
     // Login como aluno.
-    const alunoLogin = await (await fetch('/api/auth/login', { method: 'POST', headers: H,
-      body: JSON.stringify({ email, senha }) })).json();
+    const alunoLogin = await (await fetch('/api/auth/login', {
+      method: 'POST', headers: H,
+      body: JSON.stringify({ email, senha })
+    })).json();
     const AL = { ...H, Authorization: 'Bearer ' + alunoLogin.token };
 
     // Aulas visiveis para o aluno.

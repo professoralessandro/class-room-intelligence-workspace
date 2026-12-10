@@ -363,6 +363,42 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.ToTable("Classes", "ESCOLA");
                 });
 
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.LembreteAulaEnviado", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AlunoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AulaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DataCadastro")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("EnviadoEm")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AlunoId");
+
+                    b.HasIndex("AulaId", "AlunoId")
+                        .IsUnique();
+
+                    b.ToTable("LembretesAulaEnviados", "ESCOLA");
+                });
+
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.Matricula", b =>
                 {
                     b.Property<Guid>("Id")
@@ -790,6 +826,21 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Projeto");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.LembreteAulaEnviado", b =>
+                {
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.Usuarios.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("AlunoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.Aula", null)
+                        .WithMany()
+                        .HasForeignKey("AulaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.Matricula", b =>

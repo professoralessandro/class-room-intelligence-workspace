@@ -8,6 +8,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Hangfire;
+using Hangfire.SqlServer;
+using Hangfire.Dashboard;
 using System.Security.Cryptography;
 using System.Text;
 #endregion REFERENCES
@@ -50,6 +53,48 @@ builder.Services.AddScoped<IPerfilService, PerfilService>();
 var whatsapp = config.GetSection("WhatsApp").Get<WhatsAppOptions>() ?? new WhatsAppOptions();
 builder.Services.AddSingleton(whatsapp);
 builder.Services.AddHostedService<WhatsAppDispatcher>();
+
+// ============================================================================
+// EMAIL (CRI-007) - lembrete "sua aula e amanha"
+// ============================================================================
+// Ativo=false por padrao: em dev o LogEmailSender registra no log e NADA sai.
+// Pedir envio real sem credencial falha no START (mesma decisao do projeto de
+// referencia): descobrir no primeiro dia de aula que o SMTP estava vazio e pior
+// do que perceber agora.
+//
+builder.Services.Configure<EmailOptions>(config.GetSection(EmailOptions.Secao));
+var emailOptions = config.GetSection(EmailOptions.Secao).Get<EmailOptions>() ?? new EmailOptions();
+if (emailOptions.Ativo)
+{
+    if (string.IsNullOrWhiteSpace(emailOptions.Host) ||
+        string.IsNullOrWhiteSpace(emailOptions.Usuario) ||
+        string.IsNullOrWhiteSpace(emailOptions.Senha))
+    {
+        throw new InvalidOperationException(
+            "Email:Ativo = true, mas Host/Usuario/Senha nao estao configurados. " +
+            "Defina EMAIL_HOST, EMAIL_USUARIO e EMAIL_SENHA no .env (e confirme que o compose repassa Email__*).");
+    }
+
+    builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
+}
+else
+{
+    builder.Services.AddScoped<IEmailSender, LogEmailSender>();
+}
+
+builder.Services.AddScoped<AulaEmailService>();
+builder.Services.AddScoped<LembreteAulaJob>();
+
+// Hangfire: o lembrete percorre alunos e envia e-mail (I/O externo, pode falhar)
+// -- precisa de retry e historico, e nao pode viver dentro da requisicao. O
+// storage e o mesmo SQL Server da aplicacao (o Hangfire cria o proprio schema
+// HangFire no primeiro start).
+builder.Services.AddHangfire(hf => hf
+    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+    .UseSimpleAssemblyNameTypeSerializer()
+    .UseRecommendedSerializerSettings()
+    .UseSqlServerStorage(connectionString));
+builder.Services.AddHangfireServer();
 
 // ============================================================================
 // JWT
@@ -156,6 +201,24 @@ app.UseMiddleware<ExceptionMappingMiddleware>();
 // claims (quem escreveu) quando o middleware gravar. UseCors/UseAuthorization
 // vem DEPOIS, entao uma escrita barrada por perfil (403) tambem entra na trilha
 // -- tentativa negada e justamente o que se quer enxergar.
+
+// Painel do Hangfire: ANTES de UseAuthentication. O dashboard NAO usa o JWT do
+// dominio -- ele tem autenticacao propria (Hangfire.Dashboard.Authorization), e
+// se ficasse depois do UseAuthentication o esquema padrao respondia 401 antes de
+// o painel ser alcancado. Fica SO em Development: em producao o historico de
+// e-mails e dado interno.
+//
+// `LocalRequestsOnly` seria o padrao do Hangfire e liberaria o painel sem login
+// para quem esta em loopback; aqui ele exige a senha (Hangfire:Dashboard:*).
+if (app.Environment.IsDevelopment())
+{
+    var hangfireDash = config.GetSection("Hangfire:Dashboard").Get<HangfireDashboardOptions>() ?? new HangfireDashboardOptions();
+    app.UseHangfireDashboard("/hangfire", new DashboardOptions
+    {
+        Authorization = new[] { new HangfireDashboardAuthFilter(hangfireDash) }
+    });
+}
+
 app.UseAuthentication();
 app.UseMiddleware<AuditoriaMiddleware>();
 
@@ -245,6 +308,22 @@ await using (var scope = app.Services.CreateAsyncScope())
         await db.SaveChangesAsync();
         logger.LogInformation("Senha pendente preenchida para {Email}", emailAdmin);
     }
+}
+
+// CRI-007: lembrete de aula por e-mail, todo dia as 09:00 (America/Sao_Paulo).
+// 09h nao e madrugada: e-mail as 3h da manha e lido como spam.
+if (!string.IsNullOrWhiteSpace(connectionString))
+{
+    var gerenciador = app.Services.GetRequiredService<IRecurringJobManager>();
+    gerenciador.AddOrUpdate<LembreteAulaJob>(
+        "lembrete-aulas-amanha",
+        job => job.ExecutarAsync(null),
+        "0 9 * * *",
+        new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo") });
+
+    app.Logger.LogInformation(
+        "Job registrado: lembrete-aulas-amanha (09:00, America/Sao_Paulo). Email ativo={Ativo}.",
+        emailOptions.Ativo);
 }
 
 app.Run();

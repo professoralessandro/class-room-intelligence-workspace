@@ -1,4 +1,5 @@
 # Hist&#243;ria de Usu&#225;rio &#8212; Professores por aula &amp; calend&#225;rio naveg&#225;vel
+
 **Produto:** Class Room Intelligence
 **&#201;pico:** Ensino &#8212; Cat&#225;logo &amp; Acompanhamento
 **ID:** `CRI-006`
@@ -68,15 +69,15 @@ ADMIN                                        PROFESSOR                          
 
 ## 4. Regras de neg&#243;cio
 
-| Regra | Descri&#231;&#227;o | Onde |
-| --- | --- | --- |
-| **RN26** | O curso tem **ResponsavelId** (`Projeto.ResponsavelProfessorId`). Nulo = **o dono** responde (retrocompat&#237;vel). | `ProjetoService.ResolverResponsavel`, `Projetar` |
-| **RN27** | O respons&#225;vel precisa ser **dono ou co-atuante**; fora da equipe &#8594; **400**. S&#243; o **ADMIN** troca (mesma autoridade de RN19). | `ResolverResponsavel` |
-| **RN28** | A aula pode ter **0..N professores** (`AulaProfessores`). Cada um precisa ser **PROFESSOR ativo** e **da equipe do curso**. Fora da equipe ou aluno &#8594; **400**. | `AulaService.ResolverProfessoresDaAulaAsync` |
-| **RN29** | Aula **sem professores declarados** herda a equipe do curso: **respons&#225;vel primeiro** (marcado), **dono** (Principal), depois os co-atuantes &#8212; **cada um uma vez** (sem duplicar). | `AulaService.PreencherProfessoresAsync`, `PreencherProfessoresAsync` (curso) |
-| **RN30** | `Principal` = **dono** do curso (propriedade); `Responsavel` = quem **responde hoje**. Os dois podem ser pessoas diferentes. | `ProfessorResumoDto` |
-| **RN31** | O calend&#225;rio traz **contexto** (curso, cor, turma, carga, nº de materiais, professores, turma/individual) e cada evento **navega** para `/app/aulas?aulaId&classeId`, que **abre** a aula e rola at&#233; ela. | `CalendarioAsync`, `AulaDto.Projeto*`, `CalendarioComponent`, `AulasComponent` |
-| **RN02 / RN25** | Preservadas: dono vem do token; estreia continua filtrando o aluno (e vale para o calend&#225;rio, que usa `Visiveis`). | `Escopo`, `AulaService.Visiveis` |
+| Regra           | Descri&#231;&#227;o                                                                                                                                                                                                 | Onde                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| **RN26**        | O curso tem **ResponsavelId** (`Projeto.ResponsavelProfessorId`). Nulo = **o dono** responde (retrocompat&#237;vel).                                                                                                | `ProjetoService.ResolverResponsavel`, `Projetar`                               |
+| **RN27**        | O respons&#225;vel precisa ser **dono ou co-atuante**; fora da equipe &#8594; **400**. S&#243; o **ADMIN** troca (mesma autoridade de RN19).                                                                        | `ResolverResponsavel`                                                          |
+| **RN28**        | A aula pode ter **0..N professores** (`AulaProfessores`). Cada um precisa ser **PROFESSOR ativo** e **da equipe do curso**. Fora da equipe ou aluno &#8594; **400**.                                                | `AulaService.ResolverProfessoresDaAulaAsync`                                   |
+| **RN29**        | Aula **sem professores declarados** herda a equipe do curso: **respons&#225;vel primeiro** (marcado), **dono** (Principal), depois os co-atuantes &#8212; **cada um uma vez** (sem duplicar).                       | `AulaService.PreencherProfessoresAsync`, `PreencherProfessoresAsync` (curso)   |
+| **RN30**        | `Principal` = **dono** do curso (propriedade); `Responsavel` = quem **responde hoje**. Os dois podem ser pessoas diferentes.                                                                                        | `ProfessorResumoDto`                                                           |
+| **RN31**        | O calend&#225;rio traz **contexto** (curso, cor, turma, carga, nº de materiais, professores, turma/individual) e cada evento **navega** para `/app/aulas?aulaId&classeId`, que **abre** a aula e rola at&#233; ela. | `CalendarioAsync`, `AulaDto.Projeto*`, `CalendarioComponent`, `AulasComponent` |
+| **RN02 / RN25** | Preservadas: dono vem do token; estreia continua filtrando o aluno (e vale para o calend&#225;rio, que usa `Visiveis`).                                                                                             | `Escopo`, `AulaService.Visiveis`                                               |
 
 **Decis&#227;o de design:** a lista de professores da aula &#233; um **recorte** da equipe, n&#227;o uma
 equipe paralela. Isso evita &#8220;professor fantasma&#8221; (dando aula num curso em que n&#227;o entra) e mant&#233;m
@@ -87,13 +88,13 @@ coloca antes na equipe.
 
 ## 5. Contrato de API
 
-| M&#233;todo | Rota | Novidade |
-| --- | --- | --- |
-| `GET` | `/api/projetos` | `ProjetoDto` traz `responsavelId`; `professores[].responsavel` e `principal` |
-| `POST`/`PUT` | `/api/projetos[/{id}]` | `responsavelId` (opcional) |
-| `GET` | `/api/aulas[/{id}]` | `AulaDto` traz `professores[]` (dono/co-atuante/respons&#225;vel) e `projetoId/projetoNome/projetoCor` |
-| `POST`/`PUT` | `/api/aulas[/{id}]` | `professorIds: Guid[]` (vazio = equipe do curso) |
-| `GET` | `/api/aulas/calendario` | `EventoCalendarioDto` com `classeNome`, `projetoId/Nome/Cor`, `cargaHoraria`, `quantidadeMateriais`, `professores[]`, `paraTurmaInteira` |
+| M&#233;todo  | Rota                    | Novidade                                                                                                                                 |
+| ------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`        | `/api/projetos`         | `ProjetoDto` traz `responsavelId`; `professores[].responsavel` e `principal`                                                             |
+| `POST`/`PUT` | `/api/projetos[/{id}]`  | `responsavelId` (opcional)                                                                                                               |
+| `GET`        | `/api/aulas[/{id}]`     | `AulaDto` traz `professores[]` (dono/co-atuante/respons&#225;vel) e `projetoId/projetoNome/projetoCor`                                   |
+| `POST`/`PUT` | `/api/aulas[/{id}]`     | `professorIds: Guid[]` (vazio = equipe do curso)                                                                                         |
+| `GET`        | `/api/aulas/calendario` | `EventoCalendarioDto` com `classeNome`, `projetoId/Nome/Cor`, `cargaHoraria`, `quantidadeMateriais`, `professores[]`, `paraTurmaInteira` |
 
 **Migration:** `ProfessoresDaAulaEResponsavel` &#8212; coluna `ResponsavelProfessorId` (nullable) em
 `Projetos` e tabela `ESCOLA.AulaProfessores` (FK Aula cascade; FK Usuario restrict; índice &#250;nico
@@ -122,30 +123,31 @@ coloca antes na equipe.
 
 ## 7. Arquivos tocados
 
-| Camada | Arquivos |
-| --- | --- |
-| Domain | `Projeto.cs` (`ResponsavelProfessorId`, `AulaProfessor`), `Aula.cs` (`Professores`) |
-| Application | `Dtos.cs` (`ProfessorResumoDto.Responsavel`, `ProjetoRequestDto.ResponsavelId`, `ProjetoDto`, `AulaRequestDto.ProfessorIds`, `AulaDto.Professores/Projeto*`, `EventoCalendarioDto`) |
+| Camada         | Arquivos                                                                                                                                                                                                                                                                                                                                            |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Domain         | `Projeto.cs` (`ResponsavelProfessorId`, `AulaProfessor`), `Aula.cs` (`Professores`)                                                                                                                                                                                                                                                                 |
+| Application    | `Dtos.cs` (`ProfessorResumoDto.Responsavel`, `ProjetoRequestDto.ResponsavelId`, `ProjetoDto`, `AulaRequestDto.ProfessorIds`, `AulaDto.Professores/Projeto*`, `EventoCalendarioDto`)                                                                                                                                                                 |
 | Infrastructure | `ClassRoomDbContext.cs` (DbSet `AulaProfessores`, mapeamento), `Migrations/ProfessoresDaAulaEResponsavel.*`, `ProjetoClasseServices.cs` (`ResolverResponsavel`, `PreencherProfessoresAsync`), `AulaService.cs` (`PreencherProfessoresAsync`, `ResolverProfessoresDaAulaAsync`, `CalendarioAsync` + `PreencherAutoresDoCalendarioAsync`, `Projetar`) |
-| Frontend | `core/models.ts`, `core/api.service.ts`, `pages/projetos/projetos.component.ts` (respons&#225;vel, aulas da turma com professores, link), `pages/aulas/aulas.component.ts` (professores da aula, deep link), `pages/calendario/calendario.component.ts` (contexto + navega&#231;&#227;o) |
-| Testes | `ProfessoresAulaCalendarioTests.cs` (8 casos) |
-| E2E | `scripts/frontend/qa-cri006-professores-calendario.mjs`; limpeza `scripts/frontend/limpar-qa.ps1` |
+| Frontend       | `core/models.ts`, `core/api.service.ts`, `pages/projetos/projetos.component.ts` (respons&#225;vel, aulas da turma com professores, link), `pages/aulas/aulas.component.ts` (professores da aula, deep link), `pages/calendario/calendario.component.ts` (contexto + navega&#231;&#227;o)                                                            |
+| Testes         | `ProfessoresAulaCalendarioTests.cs` (8 casos)                                                                                                                                                                                                                                                                                                       |
+| E2E            | `scripts/frontend/qa-cri006-professores-calendario.mjs`; limpeza `scripts/frontend/limpar-qa.ps1`                                                                                                                                                                                                                                                   |
 
 ---
 
 ## 8. Testes e evid&#234;ncia
 
-| Verifica&#231;&#227;o | Resultado |
-| --- | --- |
-| `dotnet test` (SQL Server real) | **85/85** (8 novos) |
-| `tsc --noEmit` | OK |
-| E2E navegador (ADMIN, Docker) | curso com respons&#225;vel **sem duplicar** (`distintos: 2`), aula com 1 professor, calend&#225;rio com contexto, **navega&#231;&#227;o at&#233; a aula aberta**, **0 erros de console** |
+| Verifica&#231;&#227;o           | Resultado                                                                                                                                                                                |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dotnet test` (SQL Server real) | **85/85** (8 novos)                                                                                                                                                                      |
+| `tsc --noEmit`                  | OK                                                                                                                                                                                       |
+| E2E navegador (ADMIN, Docker)   | curso com respons&#225;vel **sem duplicar** (`distintos: 2`), aula com 1 professor, calend&#225;rio com contexto, **navega&#231;&#227;o at&#233; a aula aberta**, **0 erros de console** |
 
 ### Defeitos encontrados e corrigidos no caminho
+
 - **Respons&#225;vel duplicado na equipe**: um co-atuante respons&#225;vel aparecia duas vezes (respons&#225;vel
-  + co-atuante) e o dono ficava marcado respons&#225;vel. A montagem da equipe foi reescrita (dono &#8594;
-  respons&#225;vel &#8594; demais co-atuantes, com `HashSet` de j&#225; inclu&#237;dos) e h&#225; teste de regress&#227;o
-  (`Responsavel_co_atuante_aparece_uma_vez_so_na_equipe`).
+  - co-atuante) e o dono ficava marcado respons&#225;vel. A montagem da equipe foi reescrita (dono &#8594;
+    respons&#225;vel &#8594; demais co-atuantes, com `HashSet` de j&#225; inclu&#237;dos) e h&#225; teste de regress&#227;o
+    (`Responsavel_co_atuante_aparece_uma_vez_so_na_equipe`).
 - **Dev server sem recompilar**: o `ng serve` supervisionado n&#227;o pegava altera&#231;&#245;es de template; o
   E2E passou a rodar ap&#243;s rein&#237;cio limpo do servidor (e o banco de QA &#233; limpo antes por
   `limpar-qa.ps1`), para o teste n&#227;o depender de dados de execu&#231;&#245;es anteriores.

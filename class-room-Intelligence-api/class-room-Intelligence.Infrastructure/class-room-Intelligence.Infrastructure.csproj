@@ -13,6 +13,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Hangfire.Core" Version="1.8.17" />
+    <!--
+      Hangfire.Core 1.8.17 exige Newtonsoft.Json (serializa os argumentos dos
+      jobs) e a transitiva vem presa em 11.0.1, com vulnerabilidade alta
+      (NU1903, GHSA-5crp-9r3c-p9vr). Fixamos a mesma 13.x usada pelo Hangfire
+      atual: o serializer continua igual, o risco some.
+    -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.0" />
     <!--
       Fix de seguranca NU1902/NU1903: Microsoft.Data.SqlClient 6.1.1 traz

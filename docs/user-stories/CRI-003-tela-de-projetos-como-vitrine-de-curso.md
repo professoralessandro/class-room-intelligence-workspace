@@ -68,23 +68,23 @@ consulta** (sub-select por projeto), sem N+1 na listagem.
 
 ## 4. Regras de negócio (RN)
 
-| Regra        | Descrição                                                                                       | Onde |
-| ------------ | ----------------------------------------------------------------------------------------------- | ---- |
-| **RN15'**    | A avaliação do curso é a **média das notas das aulas** (crédito para o curso), + quantidade      | `ProjetoService.Projetar` |
-| **RN02**     | O dono do curso vem do **token**, nunca do corpo; outro professor recebe `404` ao editar        | `ProjetoService.AtualizarAsync` |
-| **RN07**     | A capa **não passa** pelo backend: o binário vai para a Storage API e o domínio guarda só o `fileId` | `ImagemCapaFileId` |
-| **RN16**     | A cor só aceita `#RRGGBB` (ou `#RRGGBBAA`), normalizada em maiúsculas — string livre viraria **CSS injetado** no card | `ProjetoService.NormalizarCor` |
-| **RN17**     | `Preco` é `decimal(10,2)` em **reais**; `null`/`0` = **gratuito** (dinheiro não vira `double`)   | `Projeto.Preco` |
+| Regra     | Descrição                                                                                                             | Onde                            |
+| --------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| **RN15'** | A avaliação do curso é a **média das notas das aulas** (crédito para o curso), + quantidade                           | `ProjetoService.Projetar`       |
+| **RN02**  | O dono do curso vem do **token**, nunca do corpo; outro professor recebe `404` ao editar                              | `ProjetoService.AtualizarAsync` |
+| **RN07**  | A capa **não passa** pelo backend: o binário vai para a Storage API e o domínio guarda só o `fileId`                  | `ImagemCapaFileId`              |
+| **RN16**  | A cor só aceita `#RRGGBB` (ou `#RRGGBBAA`), normalizada em maiúsculas — string livre viraria **CSS injetado** no card | `ProjetoService.NormalizarCor`  |
+| **RN17**  | `Preco` é `decimal(10,2)` em **reais**; `null`/`0` = **gratuito** (dinheiro não vira `double`)                        | `Projeto.Preco`                 |
 
 ---
 
 ## 5. Contrato de API
 
-| Método | Rota                 | Perfil             | Resposta |
-| ------ | -------------------- | ------------------ | -------- |
-| `GET`  | `/api/projetos`       | quem vê o curso    | `ProjetoDto[]` (agora com `preco`, `imagemCapaFileId`, `cor`, `mediaAvaliacao`, `quantidadeAvaliacoes`) |
-| `POST` | `/api/projetos`       | PROFESSOR/ADMIN    | `ProjetoDto` (201) |
-| `PUT`  | `/api/projetos/{id}`  | dono/ADMIN         | `ProjetoDto` (200) |
+| Método | Rota                 | Perfil          | Resposta                                                                                                |
+| ------ | -------------------- | --------------- | ------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/projetos`      | quem vê o curso | `ProjetoDto[]` (agora com `preco`, `imagemCapaFileId`, `cor`, `mediaAvaliacao`, `quantidadeAvaliacoes`) |
+| `POST` | `/api/projetos`      | PROFESSOR/ADMIN | `ProjetoDto` (201)                                                                                      |
+| `PUT`  | `/api/projetos/{id}` | dono/ADMIN      | `ProjetoDto` (200)                                                                                      |
 
 `ProjetoRequestDto` ganhou `Preco` (`Range(0, 999999.99)`), `ImagemCapaFileId`
 (máx. 100) e `Cor` (máx. 9). **Continua sem `ProfessorId`** de propósito (RN02).
@@ -117,26 +117,27 @@ professor — não revela que existe).
 
 ## 7. Arquivos (o que a entrega tocou)
 
-| Camada         | Arquivos |
-| -------------- | -------- |
-| Domain         | `Entities/ClassRoom/Projeto.cs` (`Preco`, `ImagemCapaFileId`, `Cor`) |
-| Application    | `Dtos/Dtos.cs` (`ProjetoDto`/`ProjetoRequestDto` + avaliação) |
+| Camada         | Arquivos                                                                                                                                                               |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Domain         | `Entities/ClassRoom/Projeto.cs` (`Preco`, `ImagemCapaFileId`, `Cor`)                                                                                                   |
+| Application    | `Dtos/Dtos.cs` (`ProjetoDto`/`ProjetoRequestDto` + avaliação)                                                                                                          |
 | Infrastructure | `Persistence/ClassRoomDbContext.cs`, `Persistence/Migrations/*_ProjetoCursoVitrine.cs`, `Services/ProjetoClasseServices.cs` (`Projetar`, `NormalizarCor`, `MontarDto`) |
-| Frontend       | `pages/projetos/projetos.component.ts` (cards de vitrine, drawer com capa/preço/cor, estrelas parciais), `core/models.ts`, `core/api.service.ts` (`atualizarProjeto`) |
-| Testes         | `class-room-Intelligence.Tests/ProjetoCursoTests.cs` (7 casos) |
+| Frontend       | `pages/projetos/projetos.component.ts` (cards de vitrine, drawer com capa/preço/cor, estrelas parciais), `core/models.ts`, `core/api.service.ts` (`atualizarProjeto`)  |
+| Testes         | `class-room-Intelligence.Tests/ProjetoCursoTests.cs` (7 casos)                                                                                                         |
 
 ---
 
 ## 8. Testes e evidência de validação
 
-| Verificação | Resultado |
-| ----------- | --------- |
-| `dotnet test` (SQL Server real, migrations) | **60/60** (7 novos de vitrine) |
-| `ng build` | OK (apenas os dois avisos de CSS pré-existentes) |
-| E2E API (`PUT` + `GET` em requisição separada) | ✅ persistiu e restaurou |
-| Navegador (Chromium headless, ADMIN, Docker) | 0 erros de console, 0 requisições falhas; capas carregando pela Storage API; **4.0 → 80%** e **5.0 → 100%** das estrelas; drawer com preço/cor/paleta preenchidos |
+| Verificação                                    | Resultado                                                                                                                                                         |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dotnet test` (SQL Server real, migrations)    | **60/60** (7 novos de vitrine)                                                                                                                                    |
+| `ng build`                                     | OK (apenas os dois avisos de CSS pré-existentes)                                                                                                                  |
+| E2E API (`PUT` + `GET` em requisição separada) | ✅ persistiu e restaurou                                                                                                                                          |
+| Navegador (Chromium headless, ADMIN, Docker)   | 0 erros de console, 0 requisições falhas; capas carregando pela Storage API; **4.0 → 80%** e **5.0 → 100%** das estrelas; drawer com preço/cor/paleta preenchidos |
 
 ### Fixes encontrados pela revisão visual
+
 - Selo **"Curso"** herdava a cor do curso e **sumia** sobre capa de tom parecido
   (azul sobre coral) → passou a usar tinta neutra.
 - Placeholder do preço era cortado ("(deixe vazio para gr…") → `0,00 ou vazio = gratuito`.

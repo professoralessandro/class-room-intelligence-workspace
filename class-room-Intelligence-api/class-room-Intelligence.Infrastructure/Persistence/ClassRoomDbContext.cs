@@ -35,6 +35,9 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
         public DbSet<AulaProgresso> AulaProgressos => Set<AulaProgresso>();
         public DbSet<AlunoComentario> AlunoComentarios => Set<AlunoComentario>();
 
+        /// <summary>Idempotencia do lembrete de e-mail (CRI-007).</summary>
+        public DbSet<LembreteAulaEnviado> LembretesAulaEnviados => Set<LembreteAulaEnviado>();
+
         /// <summary>Trilha de auditoria das escritas (RN09).</summary>
         public DbSet<LogAuditoria> LogsAuditoria => Set<LogAuditoria>();
 
@@ -233,6 +236,25 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
                 e.HasOne<Usuario>()
                     .WithMany()
                     .HasForeignKey(x => x.AutorId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // -------------------------------------------------------------
+            // LEMBRETE DE AULA POR E-MAIL (CRI-007)
+            // -------------------------------------------------------------
+            modelBuilder.Entity<LembreteAulaEnviado>(e =>
+            {
+                // A garantia de "um e-mail por (aula, aluno)" e do BANCO, nao do
+                // job: dois workers em paralelo so conseguem um INSERT.
+                e.HasIndex(x => new { x.AulaId, x.AlunoId }).IsUnique();
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                e.HasOne<Aula>()
+                    .WithMany()
+                    .HasForeignKey(x => x.AulaId)
+                    .OnDelete(DeleteBehavior.Cascade);   // o registro morre com a aula
+                e.HasOne<Usuario>()
+                    .WithMany()
+                    .HasForeignKey(x => x.AlunoId)
                     .OnDelete(DeleteBehavior.Restrict);
             });
 

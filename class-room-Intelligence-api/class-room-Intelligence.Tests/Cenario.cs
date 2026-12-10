@@ -78,6 +78,7 @@ namespace ClassRoomIntelligence.Tests
                 DELETE FROM ESCOLA.AlunoComentarios;
                 DELETE FROM ESCOLA.AulaAlunos;
                 DELETE FROM ESCOLA.AulaProfessores;
+                DELETE FROM ESCOLA.LembretesAulaEnviados;
                 DELETE FROM ESCOLA.AulaComentarios;
                 DELETE FROM ESCOLA.AulaMateriais;
                 DELETE FROM ESCOLA.Aulas;

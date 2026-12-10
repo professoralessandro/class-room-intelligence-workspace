@@ -1,4 +1,5 @@
 # Hist&#243;ria de Usu&#225;rio &#8212; Melhorias na adi&#231;&#227;o do curso
+
 **Produto:** Class Room Intelligence
 **&#201;pico:** Ensino &#8212; Cat&#225;logo/OFERTA de curso
 **ID:** `CRI-005`
@@ -70,30 +71,30 @@ PROFESSOR                 API (AulaService)                          ALUNO
 
 ## 4. Regras de neg&#243;cio (RN)
 
-| Regra | Descri&#231;&#227;o | Onde |
-| --- | --- | --- |
-| **RN20** | `DataInicio` e `DataFim` s&#227;o **datas** (sem hora). Nulas = per&#237;odo n&#227;o informado; fim nulo = curso cont&#237;nuo. | `ProjetoService.ValidarData` |
-| **RN21** | `DataFim` **antes** de `DataInicio` &#233; **400**. As datas n&#227;o bloqueiam turmas/aulas fora da janela (&#233; r&#243;tulo da oferta, n&#227;o trava de calend&#225;rio). | `ProjetoService.ValidarPeriodo` |
-| **RN22** | O select de categoria usa os **tipos de curso conhecidos** (fixos no dom&#237;nio, `CategoriasConhecidas`) + as categorias **j&#225; usadas**, sem repetir (compara&#231;&#227;o sem caixa). Texto livre continua permitido (&#8220;Outra&#8221;). | `GET /api/projetos/categorias-conhecidas`, `ProjetoService.CategoriasConhecidasAsync` |
-| **RN23** | Estreia da aula: **exatamente uma** das op&#231;&#245;es &#8212; `EstreiaImediata = true` (sem data) **ou** `EstreiaImediata = false` com `DataEstreia`. As duas = 400; nenhuma = 400. | `AulaService.ResolverEstreia` |
-| **RN24** | `DataEstreia` no **passado/hoje** normaliza para estreia **imediata** (n&#227;o grava uma regra in&#250;til de &#8220;estrear ontem&#8221;). | `AulaService.ResolverEstreia` |
-| **RN25** | A **estreia filtra o ALUNO somente**: lista, detalhe, calend&#225;rio e progresso (concluir/avaliar). Professor/ADMIN v&#234;em a aula agendada. A regra est&#225; em `Visiveis()`, ent&#227;o vale em todos os endpoints. | `AulaService.Visiveis`, `AulaProgressoService.GarantirAulaDoAlunoAsync` |
-| **RN02 / RN19** | Preservadas: dono vem do token; s&#243; ADMIN troca professores. | `ProjetoService` |
+| Regra           | Descri&#231;&#227;o                                                                                                                                                                                                                                | Onde                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| **RN20**        | `DataInicio` e `DataFim` s&#227;o **datas** (sem hora). Nulas = per&#237;odo n&#227;o informado; fim nulo = curso cont&#237;nuo.                                                                                                                   | `ProjetoService.ValidarData`                                                          |
+| **RN21**        | `DataFim` **antes** de `DataInicio` &#233; **400**. As datas n&#227;o bloqueiam turmas/aulas fora da janela (&#233; r&#243;tulo da oferta, n&#227;o trava de calend&#225;rio).                                                                     | `ProjetoService.ValidarPeriodo`                                                       |
+| **RN22**        | O select de categoria usa os **tipos de curso conhecidos** (fixos no dom&#237;nio, `CategoriasConhecidas`) + as categorias **j&#225; usadas**, sem repetir (compara&#231;&#227;o sem caixa). Texto livre continua permitido (&#8220;Outra&#8221;). | `GET /api/projetos/categorias-conhecidas`, `ProjetoService.CategoriasConhecidasAsync` |
+| **RN23**        | Estreia da aula: **exatamente uma** das op&#231;&#245;es &#8212; `EstreiaImediata = true` (sem data) **ou** `EstreiaImediata = false` com `DataEstreia`. As duas = 400; nenhuma = 400.                                                             | `AulaService.ResolverEstreia`                                                         |
+| **RN24**        | `DataEstreia` no **passado/hoje** normaliza para estreia **imediata** (n&#227;o grava uma regra in&#250;til de &#8220;estrear ontem&#8221;).                                                                                                       | `AulaService.ResolverEstreia`                                                         |
+| **RN25**        | A **estreia filtra o ALUNO somente**: lista, detalhe, calend&#225;rio e progresso (concluir/avaliar). Professor/ADMIN v&#234;em a aula agendada. A regra est&#225; em `Visiveis()`, ent&#227;o vale em todos os endpoints.                         | `AulaService.Visiveis`, `AulaProgressoService.GarantirAulaDoAlunoAsync`               |
+| **RN02 / RN19** | Preservadas: dono vem do token; s&#243; ADMIN troca professores.                                                                                                                                                                                   | `ProjetoService`                                                                      |
 
 ---
 
 ## 5. Contrato de API
 
-| M&#233;todo | Rota | Perfil | Novidade |
-| --- | --- | --- | --- |
-| `GET` | `/api/projetos` | quem v&#234; o curso | `ProjetoDto` agora traz `dataInicio`, `dataFim` (`YYYY-MM-DD` ou `null`) |
-| `GET` | `/api/projetos/categorias-conhecidas` | quem v&#234; o curso | **novo**: `string[]` = elenco fixo + categorias usadas (sem repetir) |
-| `POST` | `/api/projetos` | PROFESSOR/ADMIN | `dataInicio`, `dataFim` no corpo |
-| `PUT` | `/api/projetos/{id}` | dono/ADMIN | idem; valida o per&#237;odo |
-| `GET` | `/api/aulas` | quem v&#234; a aula | `AulaDto` traz `estreiaImediata`, `dataEstreia`; **aluno s&#243; recebe aulas estreadas** |
-| `GET` | `/api/aulas/{id}` | quem v&#234; a aula | idem (404 para aula n&#227;o estreada, aluno) |
-| `POST` / `PUT` | `/api/aulas` / `/api/aulas/{id}` | PROFESSOR/ADMIN | `estreiaImediata` (default `true`) e `dataEstreia` |
-| `POST` | `/api/aulas/{id}/concluir` | ALUNO | **401** se a aula ainda n&#227;o estreou |
+| M&#233;todo    | Rota                                  | Perfil               | Novidade                                                                                  |
+| -------------- | ------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------- |
+| `GET`          | `/api/projetos`                       | quem v&#234; o curso | `ProjetoDto` agora traz `dataInicio`, `dataFim` (`YYYY-MM-DD` ou `null`)                  |
+| `GET`          | `/api/projetos/categorias-conhecidas` | quem v&#234; o curso | **novo**: `string[]` = elenco fixo + categorias usadas (sem repetir)                      |
+| `POST`         | `/api/projetos`                       | PROFESSOR/ADMIN      | `dataInicio`, `dataFim` no corpo                                                          |
+| `PUT`          | `/api/projetos/{id}`                  | dono/ADMIN           | idem; valida o per&#237;odo                                                               |
+| `GET`          | `/api/aulas`                          | quem v&#234; a aula  | `AulaDto` traz `estreiaImediata`, `dataEstreia`; **aluno s&#243; recebe aulas estreadas** |
+| `GET`          | `/api/aulas/{id}`                     | quem v&#234; a aula  | idem (404 para aula n&#227;o estreada, aluno)                                             |
+| `POST` / `PUT` | `/api/aulas` / `/api/aulas/{id}`      | PROFESSOR/ADMIN      | `estreiaImediata` (default `true`) e `dataEstreia`                                        |
+| `POST`         | `/api/aulas/{id}/concluir`            | ALUNO                | **401** se a aula ainda n&#227;o estreou                                                  |
 
 `ProjetoRequestDto` ganhou `DataInicio`/`DataFim`; `AulaRequestDto` ganhou
 `EstreiaImediata` (bool, default `true`) e `DataEstreia` (`DateTime?`).
@@ -127,27 +128,28 @@ vis&#237;veis &#8212; ver fix abaixo).
 
 ## 7. Arquivos (o que a entrega tocou)
 
-| Camada | Arquivos |
-| --- | --- |
-| Domain | `Entities/ClassRoom/Projeto.cs` (`DataInicio`, `DataFim`, `CategoriasConhecidas`), `Entities/ClassRoom/Aula.cs` (`DataEstreia`, `EstreiaImediata`) |
-| Application | `Dtos/Dtos.cs` (`ProjetoRequestDto`/`ProjetoDto`, `AulaRequestDto`/`AulaDto`), `Interfaces/IServices.cs` (`CategoriasConhecidasAsync`) |
+| Camada         | Arquivos                                                                                                                                                                                                                                                                                                                                                          |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Domain         | `Entities/ClassRoom/Projeto.cs` (`DataInicio`, `DataFim`, `CategoriasConhecidas`), `Entities/ClassRoom/Aula.cs` (`DataEstreia`, `EstreiaImediata`)                                                                                                                                                                                                                |
+| Application    | `Dtos/Dtos.cs` (`ProjetoRequestDto`/`ProjetoDto`, `AulaRequestDto`/`AulaDto`), `Interfaces/IServices.cs` (`CategoriasConhecidasAsync`)                                                                                                                                                                                                                            |
 | Infrastructure | `Persistence/ClassRoomDbContext.cs` (colunas `date` + default), `Persistence/Migrations/20261210024358_MelhoriasAdicaoCurso.*`, `Services/ProjetoClasseServices.cs` (`ValidarData`, `ValidarPeriodo`, `CategoriasConhecidasAsync`), `Services/AulaService.cs` (`ResolverEstreia`, filtro em `Visiveis`), `Services/AulaProgressoService.cs` (estreia na checagem) |
-| API | `Controllers/DomainControllers.cs` (`GET /api/projetos/categorias-conhecidas`) |
-| Frontend | `core/models.ts`, `core/api.service.ts`, `pages/projetos/projetos.component.ts` (select de categoria, datas, per&#237;odo no card/detalhe), `pages/aulas/aulas.component.ts` (estreia + badge no card) |
-| Testes | `class-room-Intelligence.Tests/MelhoriasAdicaoCursoTests.cs` (8 casos) |
-| E2E | `scripts/frontend/qa-curso-estreia.mjs` (fluxo completo no navegador) |
+| API            | `Controllers/DomainControllers.cs` (`GET /api/projetos/categorias-conhecidas`)                                                                                                                                                                                                                                                                                    |
+| Frontend       | `core/models.ts`, `core/api.service.ts`, `pages/projetos/projetos.component.ts` (select de categoria, datas, per&#237;odo no card/detalhe), `pages/aulas/aulas.component.ts` (estreia + badge no card)                                                                                                                                                            |
+| Testes         | `class-room-Intelligence.Tests/MelhoriasAdicaoCursoTests.cs` (8 casos)                                                                                                                                                                                                                                                                                            |
+| E2E            | `scripts/frontend/qa-curso-estreia.mjs` (fluxo completo no navegador)                                                                                                                                                                                                                                                                                             |
 
 ---
 
 ## 8. Testes e evid&#234;ncia de valida&#231;&#227;o
 
-| Verifica&#231;&#227;o | Resultado |
-| --- | --- |
+| Verifica&#231;&#227;o                                 | Resultado                         |
+| ----------------------------------------------------- | --------------------------------- |
 | `dotnet test` (SQL Server real, migrations aplicadas) | **77/77** (8 novos desta feature) |
-| `ng build` / `tsc --noEmit` | OK |
-| E2E navegador (Chromium headless, ADMIN, Docker) | ver se&#231;&#227;o abaixo |
+| `ng build` / `tsc --noEmit`                           | OK                                |
+| E2E navegador (Chromium headless, ADMIN, Docker)      | ver se&#231;&#227;o abaixo        |
 
 ### Fixes encontrados no caminho
+
 - **`ef migrations remove` com snapshot dessincronizado** revertia o snapshot para o HEAD e
   perderia os campos do CRI-004. O snapshot foi reconstru&#237;do a partir do Designer da migration
   versionada e a nova migration passou a conter **s&#243** as colunas desta feature.
