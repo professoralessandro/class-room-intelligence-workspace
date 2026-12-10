@@ -22,6 +22,14 @@ namespace ClassRoomIntelligence.Api.Controllers
         public async Task<ActionResult<IReadOnlyList<string>>> Categorias(CancellationToken ct)
             => Ok(await _service.CategoriasAsync(Escopo, ct));
 
+        /// <summary>
+        /// Opcoes do SELECT de categoria no formulario: os tipos de curso
+        /// conhecidos + as categorias ja usadas nos cursos visiveis.
+        /// </summary>
+        [HttpGet("categorias-conhecidas")]
+        public async Task<ActionResult<IReadOnlyList<string>>> CategoriasConhecidas(CancellationToken ct)
+            => Ok(await _service.CategoriasConhecidasAsync(Escopo, ct));
+
         [HttpPost]
         public async Task<ActionResult<ProjetoDto>> Criar([FromBody] ProjetoRequestDto dto, CancellationToken ct)
         {

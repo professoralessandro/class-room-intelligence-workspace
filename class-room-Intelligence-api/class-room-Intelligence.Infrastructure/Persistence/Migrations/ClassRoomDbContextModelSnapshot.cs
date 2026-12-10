@@ -123,6 +123,14 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("DataAula")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("DataEstreia")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("EstreiaImediata")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("Titulo")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -442,6 +450,12 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("DataCadastro")
                         .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<DateTime?>("DataFim")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("DataInicio")
+                        .HasColumnType("date");
 
                     b.Property<string>("Descricao")
                         .HasMaxLength(1000)

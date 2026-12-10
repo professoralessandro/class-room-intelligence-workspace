@@ -30,6 +30,12 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             {
                 var alunoId = e.AlunoId.Value;
                 q = q.Where(a => !a.Destinatarios.Any() || a.Destinatarios.Any(d => d.AlunoId == alunoId));
+                // Estreia: aula agendada so existe para o aluno a partir do dia.
+                // Fica AQUI (e nao no controller) para valer em lista, detalhe,
+                // calendario e progresso -- um esquecimento noutro endpoint
+                // entregaria a aula antes da hora.
+                var hoje = DateTime.UtcNow.Date;
+                q = q.Where(a => a.EstreiaImediata || (a.DataEstreia != null && a.DataEstreia <= hoje));
             }
             return q;
         }
@@ -133,6 +139,8 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                         $"Material '{m.Titulo ?? m.Tipo.ToString()}': informe arquivo OU link externo, nunca os dois e nunca nenhum.");
             }
 
+            var (estreiaImediata, dataEstreia) = ResolverEstreia(dto);
+
             var aula = new Aula
             {
                 ClasseId = dto.ClasseId,
@@ -140,6 +148,8 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 Conteudo = dto.Conteudo,
                 DataAula = data,
                 CargaHoraria = ValidarCarga(dto.CargaHoraria),
+                EstreiaImediata = estreiaImediata,
+                DataEstreia = dataEstreia,
                 Materiais = dto.Materiais.Select((m, i) => new AulaMaterial
                 {
                     Tipo = m.Tipo,
@@ -180,6 +190,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             aula.Conteudo = dto.Conteudo;
             aula.DataAula = dto.DataAula.Date;
             aula.CargaHoraria = ValidarCarga(dto.CargaHoraria);
+            (aula.EstreiaImediata, aula.DataEstreia) = ResolverEstreia(dto);
 
             // Materiais: substitui o conjunto (mais simples que diff e o volume e
             // pequeno). NAO apaga o arquivo na Storage -- a exclusao logica da
@@ -240,6 +251,8 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 Conteudo = a.Conteudo,
                 DataAula = a.DataAula,
                 CargaHoraria = a.CargaHoraria,
+                EstreiaImediata = a.EstreiaImediata,
+                DataEstreia = a.DataEstreia,
                 Ativo = a.Ativo,
                 ParaTurmaInteira = !a.Destinatarios.Any(),
                 AlunosDestinatarios = a.Destinatarios.Select(d => d.AlunoId).ToList(),
@@ -253,6 +266,28 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                                                .Average(p => (double?)p.Nota) ?? 0,
                 QuantidadeAvaliacoes = _db.AulaProgressos.Count(p => p.AulaId == a.Id && p.Ativo && p.Nota != null)
             });
+
+        /// <summary>
+        /// Estreia da aula: imediata OU numa data, nunca as duas e nunca nenhuma.
+        /// Data ja passada = a aula estreou (normaliza para imediata, para o
+        /// aluno nao ficar com uma regra inutil de "estrear ontem").
+        /// </summary>
+        private static (bool Imediata, DateTime? Data) ResolverEstreia(AulaRequestDto dto)
+        {
+            if (dto.EstreiaImediata)
+            {
+                if (dto.DataEstreia.HasValue)
+                    throw new ArgumentException("Aula com estreia imediata nao leva data de estreia.");
+                return (true, null);
+            }
+
+            if (!dto.DataEstreia.HasValue)
+                throw new ArgumentException("Informe a data de estreia ou marque a aula como estreando na hora.");
+
+            var data = dto.DataEstreia.Value.Date;
+            if (data <= DateTime.UtcNow.Date) return (true, null);
+            return (false, data);
+        }
 
         /// <summary>
         /// Carga da aula em horas, com 1 decimal. Null = nao informada (o card

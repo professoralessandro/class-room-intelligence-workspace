@@ -103,6 +103,12 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
                     {{ equipe }}
                   </p>
                 }
+                @if (periodoDoCurso(p); as periodo) {
+                  <p class="periodo small">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+                    {{ periodo }}
+                  </p>
+                }
 
                 <div class="avaliacao" [attr.aria-label]="'Avaliacao ' + (p.mediaAvaliacao | number:'1.1-1') + ' de 5'">
                   <!-- Estrelas com preenchimento PARCIAL: 4,5 nao vira 5 cheias.
@@ -149,6 +155,7 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
           <div class="metas">
             @if (p.categoria) { <span class="badge badge-neutral">{{ p.categoria }}</span> }
             @if (p.cargaHoraria) { <span class="badge badge-neutral">Carga {{ p.cargaHoraria | number:'1.0-1' }}h</span> }
+            @if (periodoDoCurso(p); as periodo) { <span class="badge badge-neutral">{{ periodo }}</span> }
             <span class="badge badge-neutral" [title]="'Soma das cargas informadas nas aulas ativas do curso'">
               {{ p.quantidadeAulas }} aula(s) · {{ p.cargaHorariaAulas | number:'1.0-1' }}h nas aulas
             </span>
@@ -295,11 +302,24 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
           <div class="row">
             <div class="field grow">
               <label for="categoria">Categoria</label>
-              <input id="categoria" class="input" formControlName="categoria" list="categorias-list"
-                     placeholder="Ex.: Matematica" />
-              <datalist id="categorias-list">
-                @for (cat of categorias(); track cat) { <option [value]="cat"></option> }
-              </datalist>
+              <!-- Select com os tipos de curso CONHECIDOS (+ os ja usados).
+                   Para um rotulo fora do elenco, "Outra..." abre o texto livre. -->
+              @if (categoriasConhecidas().length > 0) {
+                <select id="categoria" class="select" formControlName="categoria">
+                  <option value="">Sem categoria</option>
+                  @for (cat of categoriasConhecidas(); track cat) {
+                    <option [value]="cat">{{ cat }}</option>
+                  }
+                  <option value="__outra">Outra (digitar)...</option>
+                </select>
+                @if (form.controls.categoria.value === '__outra') {
+                  <input class="input" style="margin-top:.4rem" formControlName="categoriaOutra"
+                         maxlength="60" placeholder="Ex.: Astronomia amadora" aria-label="Outra categoria" />
+                }
+              } @else {
+                <input id="categoria" class="input" formControlName="categoria"
+                       placeholder="Ex.: Matematica" maxlength="60" />
+              }
             </div>
             <div class="field grow">
               <label for="carga">Carga (h)</label>
@@ -307,6 +327,22 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
                      placeholder="Ex.: 40" />
             </div>
           </div>
+
+          <!-- Periodo da oferta: inicio e fim do curso (vazio = nao informado). -->
+          <div class="row">
+            <div class="field grow">
+              <label for="data-inicio">Data de inicio</label>
+              <input id="data-inicio" class="input" type="date" formControlName="dataInicio" />
+            </div>
+            <div class="field grow">
+              <label for="data-fim">Data de fim</label>
+              <input id="data-fim" class="input" type="date" formControlName="dataFim" />
+            </div>
+          </div>
+          @if (form.controls.dataInicio.value && form.controls.dataFim.value &&
+               form.controls.dataFim.value < form.controls.dataInicio.value) {
+            <span class="erro-campo">A data de fim nao pode ser anterior a data de inicio.</span>
+          }
 
           <!-- Capa: upload para a Storage API; guardamos so o fileId (RN07). -->
           <div class="field">
@@ -446,6 +482,7 @@ const PALETA = ['#4F46E5', '#0EA5E9', '#059669', '#F97316', '#DB2777', '#7C3AED'
     }
     .sem-descricao { color: var(--ink-3); font-style: italic; }
     .equipe { margin: 0; color: var(--ink-3); display: flex; align-items: center; gap: .3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .periodo { margin: 0; color: var(--ink-3); display: flex; align-items: center; gap: .3rem; }
 
     .categorias { display: flex; flex-wrap: wrap; gap: .45rem; }
     .chip {
@@ -575,6 +612,8 @@ export class ProjetosComponent {
 
   readonly projetos = signal<Projeto[]>([]);
   readonly categorias = signal<string[]>([]);
+  /** Opcoes do SELECT do formulario (tipos conhecidos + usados). */
+  readonly categoriasConhecidas = signal<string[]>([]);
   /** Categoria do filtro da vitrine (null = todos). */
   readonly categoriaAtiva = signal<string | null>(null);
   /** Professores do formulario (ADMIN); o ADMIN nao aparece como co-atuante. */
@@ -614,7 +653,10 @@ export class ProjetosComponent {
     descricao: ['', [Validators.maxLength(1000)]],
     resumo: ['', [Validators.maxLength(300)]],
     categoria: ['', [Validators.maxLength(60)]],
+    categoriaOutra: ['', [Validators.maxLength(60)]],
     carga: [null as number | null, [Validators.min(0), Validators.max(99999)]],
+    dataInicio: ['', []],
+    dataFim: ['', []],
     // O input type=number devolve number|null; 0 e "gratuito", igual a vazio.
     preco: [null as number | null, [Validators.min(0)]],
     cor: ['#4F46E5', [Validators.pattern(/^#[0-9A-Fa-f]{6}$/)]],
@@ -646,6 +688,10 @@ export class ProjetosComponent {
       next: (c) => this.categorias.set(c),
       error: () => { /* o filtro e um extra; a vitrine segue sem ele */ },
     });
+    this.api.listarCategoriasConhecidas().subscribe({
+      next: (c) => this.categoriasConhecidas.set(c),
+      error: () => { /* o select cai para o texto livre */ },
+    });
   }
 
   filtrarCategoria(cat: string | null): void {
@@ -657,7 +703,7 @@ export class ProjetosComponent {
     this.editandoId.set(null);
     this.imagemCapaFileId.set(null);
     this.equipe.set(new Set());
-    this.form.reset({ nome: '', descricao: '', resumo: '', categoria: '', carga: null, preco: null, cor: '#4F46E5' });
+    this.form.reset({ nome: '', descricao: '', resumo: '', categoria: '', categoriaOutra: '', carga: null, dataInicio: '', dataFim: '', preco: null, cor: '#4F46E5' });
     this.erroForm.set(null);
     this.drawer.set(true);
   }
@@ -671,8 +717,14 @@ export class ProjetosComponent {
       nome: p.nome,
       descricao: p.descricao ?? '',
       resumo: p.resumo ?? '',
-      categoria: p.categoria ?? '',
+      // Categoria gravada que nao esta no elenco entra como "Outra".
+      categoria: p.categoria
+        ? (this.categoriasConhecidas().includes(p.categoria) ? p.categoria : '__outra')
+        : '',
+      categoriaOutra: p.categoria && !this.categoriasConhecidas().includes(p.categoria) ? p.categoria : '',
       carga: p.cargaHoraria ?? null,
+      dataInicio: p.dataInicio ?? '',
+      dataFim: p.dataFim ?? '',
       preco: p.preco ?? null,
       cor: p.cor ?? '#4F46E5',
     });
@@ -686,13 +738,22 @@ export class ProjetosComponent {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.salvando.set(true);
     this.erroForm.set(null);
-    const { nome, descricao, resumo, categoria, carga, preco, cor } = this.form.getRawValue();
+    const { nome, descricao, resumo, categoria, categoriaOutra, carga, dataInicio, dataFim, preco, cor } = this.form.getRawValue();
+    // Select -> valor final: "__outra" vira o texto livre digitado.
+    const categoriaFinal = categoria === '__outra' ? categoriaOutra : categoria;
+    if (dataInicio && dataFim && dataFim < dataInicio) {
+      this.salvando.set(false);
+      this.erroForm.set('A data de fim nao pode ser anterior a data de inicio.');
+      return;
+    }
     const payload: ProjetoPayload = {
       nome: nome.trim(),
       descricao: descricao?.trim() || undefined,
       resumo: resumo?.trim() || null,
-      categoria: categoria?.trim() || null,
+      categoria: categoriaFinal?.trim() || null,
       cargaHoraria: carga && carga > 0 ? carga : null,
+      dataInicio: dataInicio || null,
+      dataFim: dataFim || null,
       // 0 ou vazio = gratuito (null no backend).
       preco: preco && preco > 0 ? preco : null,
       imagemCapaFileId: this.imagemCapaFileId(),
@@ -791,6 +852,18 @@ export class ProjetosComponent {
   /** Nomes da equipe do curso: dono primeiro, depois os co-atuantes. */
   professoresDoCurso(p: Projeto): string {
     return (p.professores ?? []).map((x) => x.nome).join(' · ');
+  }
+
+  /** "02/03/2026 a 18/12/2026" (ou só o inicio / "a definir" se so tem fim). */
+  periodoDoCurso(p: Projeto): string {
+    const fmt = (d: string) => {
+      const [a, m, dia] = d.slice(0, 10).split('-');
+      return `${dia}/${m}/${a}`;
+    };
+    if (p.dataInicio && p.dataFim) return `${fmt(p.dataInicio)} a ${fmt(p.dataFim)}`;
+    if (p.dataInicio) return `Inicio ${fmt(p.dataInicio)}`;
+    if (p.dataFim) return `Ate ${fmt(p.dataFim)}`;
+    return '';
   }
 
   alternarProfessor(id: Guid, ev: Event): void {

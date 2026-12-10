@@ -41,6 +41,12 @@ namespace ClassRoomIntelligence.Application.Dtos
         [Range(0, 99999, ErrorMessage = "A carga horaria deve estar entre 0 e 99.999 horas.")]
         public decimal? CargaHoraria { get; set; }
 
+        /// <summary>Inicio do curso (data). Nula = periodo nao informado.</summary>
+        public DateTime? DataInicio { get; set; }
+
+        /// <summary>Fim do curso (data). Nula = curso continuo. Deve ser >= inicio.</summary>
+        public DateTime? DataFim { get; set; }
+
         /// <summary>
         /// Professores CO-ATUANTES alem do dono (Usuario.Id). O dono NAO vai nesta
         /// lista -- ele e o ProfessorId do curso e entra na vitrine automaticamente.
@@ -85,6 +91,10 @@ namespace ClassRoomIntelligence.Application.Dtos
         public string? Resumo { get; set; }
         public string? Categoria { get; set; }
         public decimal? CargaHoraria { get; set; }
+
+        /// <summary>Inicio e fim do curso (nulos = periodo nao informado).</summary>
+        public DateTime? DataInicio { get; set; }
+        public DateTime? DataFim { get; set; }
 
         /// <summary>Dono primeiro, depois os co-atuantes em ordem de nome.</summary>
         public List<ProfessorResumoDto> Professores { get; set; } = new();
@@ -203,6 +213,15 @@ namespace ClassRoomIntelligence.Application.Dtos
         [Range(0, 999, ErrorMessage = "A carga horaria da aula deve estar entre 0 e 999 horas.")]
         public decimal? CargaHoraria { get; set; }
 
+        /// <summary>
+        /// True = a aula estreia na hora (visivel assim que publicada). False =
+        /// so a partir de <see cref="DataEstreia"/>. Exatamente uma das duas.
+        /// </summary>
+        public bool EstreiaImediata { get; set; } = true;
+
+        /// <summary>Data de estreia quando <see cref="EstreiaImediata"/> e false.</summary>
+        public DateTime? DataEstreia { get; set; }
+
         /// <summary>Vazio = turma inteira (RN05). Usuario.Id (GUID) de cada aluno.</summary>
         public List<Guid> AlunosDestinatarios { get; set; } = new();
 
@@ -218,6 +237,9 @@ namespace ClassRoomIntelligence.Application.Dtos
         public string Conteudo { get; set; } = string.Empty;
         public DateTime DataAula { get; set; }
         public decimal? CargaHoraria { get; set; }
+        /// <summary>Estreia: imediata ou a partir de <see cref="DataEstreia"/>.</summary>
+        public bool EstreiaImediata { get; set; }
+        public DateTime? DataEstreia { get; set; }
         public bool Ativo { get; set; }
         public bool ParaTurmaInteira { get; set; }
         public List<Guid> AlunosDestinatarios { get; set; } = new();

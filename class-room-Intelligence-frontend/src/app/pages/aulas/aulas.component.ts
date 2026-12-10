@@ -104,7 +104,7 @@ import { StorageFilesService } from '../../core/storage-files.service';
                   </div>
                   <div>
                     <h3>{{ a.titulo }}</h3>
-                    <span class="muted small">{{ a.classeNome }} · {{ a.materiais.length }} material(is)@if (a.cargaHoraria) { · {{ a.cargaHoraria | number:'1.0-1' }}h }</span>
+                    <span class="muted small">{{ a.classeNome }} · {{ a.materiais.length }} material(is)@if (a.cargaHoraria) { · {{ a.cargaHoraria | number:'1.0-1' }}h }@if (!a.estreiaImediata && a.dataEstreia) { · estreia {{ a.dataEstreia.slice(0, 10) }} }</span>
                   </div>
                 </div>
                 <div class="row">
@@ -301,6 +301,22 @@ import { StorageFilesService } from '../../core/storage-files.service';
               <input id="carga-aula" class="input" type="number" min="0" max="999" step="0.5"
                      formControlName="cargaHoraria" placeholder="Ex.: 1.5" />
             </div>
+          </div>
+
+          <!-- Estreia: na hora ou agendada. O aluno so ve a aula depois dela. -->
+          <div class="field">
+            <label for="estreia">Estreia da aula</label>
+            <select id="estreia" class="select" formControlName="estreiaModo">
+              <option value="agora">Estreia na hora (publica ja)</option>
+              <option value="data">Agendar estreia para uma data</option>
+            </select>
+            @if (form.controls.estreiaModo.value === 'data') {
+              <input id="data-estreia" class="input" style="margin-top:.4rem" type="date"
+                     formControlName="dataEstreia" aria-label="Data de estreia" />
+              @if (form.controls.dataEstreia.touched && form.controls.dataEstreia.invalid) {
+                <span class="erro-campo">Informe a data de estreia.</span>
+              }
+            }
           </div>
 
           <div class="field">
@@ -540,6 +556,9 @@ export class AulasComponent {
     dataAula: ['', [Validators.required]],
     // Carga da aula em horas (ex.: 1.5). Vazio = nao informada.
     cargaHoraria: [null as number | null, [Validators.min(0), Validators.max(999)]],
+    // Estreia: "agora" = visivel ja; "data" = so a partir de dataEstreia.
+    estreiaModo: ['agora' as 'agora' | 'data'],
+    dataEstreia: ['', []],
     conteudo: ['', [Validators.required]],
   });
 
@@ -685,7 +704,7 @@ export class AulasComponent {
   }
 
   abrirFormulario(): void {
-    this.form.reset({ classeId: this.classeFiltro(), titulo: '', dataAula: '', cargaHoraria: null, conteudo: '' });
+    this.form.reset({ classeId: this.classeFiltro(), titulo: '', dataAula: '', cargaHoraria: null, estreiaModo: 'agora', dataEstreia: '', conteudo: '' });
     if (this.classeFiltro()) this.aoTrocarTurma(this.classeFiltro());
     this.materiais.set([]);
     this.destinatarios.set([]);
@@ -780,6 +799,8 @@ export class AulasComponent {
       // ISO completo com fuso deslocaria a data em um dia.
       dataAula: v.dataAula,
       cargaHoraria: v.cargaHoraria && v.cargaHoraria > 0 ? v.cargaHoraria : null,
+      estreiaImediata: v.estreiaModo === 'agora',
+      dataEstreia: v.estreiaModo === 'data' ? (v.dataEstreia || null) : null,
       alunosDestinatarios: this.modoDestino() === 'alunos' ? this.destinatarios() : [],
       materiais: this.materiais(),
     }).subscribe({

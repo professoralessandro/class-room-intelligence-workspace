@@ -202,6 +202,8 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 Resumo = p.Resumo,
                 Categoria = p.Categoria,
                 CargaHoraria = p.CargaHoraria,
+                DataInicio = p.DataInicio,
+                DataFim = p.DataFim,
                 // Aulas ativas das turmas do curso + soma das cargas INFORMADAS.
                 // '"?? 0' porque SUM de conjunto vazio devolve NULL no SQL.
                 QuantidadeAulas = _db.Aulas
@@ -238,11 +240,14 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 Resumo = Limpar(dto.Resumo),
                 Categoria = NormalizarCategoria(dto.Categoria),
                 CargaHoraria = ValidarCarga(dto.CargaHoraria, 99999, "curso"),
+                DataInicio = ValidarData(dto.DataInicio),
+                DataFim = ValidarData(dto.DataFim),
                 Preco = dto.Preco,
                 ImagemCapaFileId = Limpar(dto.ImagemCapaFileId),
                 Cor = NormalizarCor(dto.Cor),
                 ProfessorId = professorId
             };
+            ValidarPeriodo(projeto.DataInicio, projeto.DataFim);
             _db.Projetos.Add(projeto);
             await _db.SaveChangesAsync(ct);
 
@@ -272,6 +277,9 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             projeto.Resumo = Limpar(dto.Resumo);
             projeto.Categoria = NormalizarCategoria(dto.Categoria);
             projeto.CargaHoraria = ValidarCarga(dto.CargaHoraria, 99999, "curso");
+            projeto.DataInicio = ValidarData(dto.DataInicio);
+            projeto.DataFim = ValidarData(dto.DataFim);
+            ValidarPeriodo(projeto.DataInicio, projeto.DataFim);
             // Reenviar o formulario sem mexer na capa nao pode apaga-la: o
             // cliente manda o MESMO fileId e aqui so substitui quando vier um.
             projeto.Preco = dto.Preco;
@@ -345,6 +353,25 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             return ids;
         }
 
+        /// <summary>
+        /// Categorias do filtro mais os tipos de curso conhecidos. Nao repete
+        /// (comparacao sem caixa): "Informatica" fixa e "INFORMATICA" gravada
+        /// sao a mesma opcao.
+        /// </summary>
+        public async Task<IReadOnlyList<string>> CategoriasConhecidasAsync(EscopoUsuario escopo, CancellationToken ct = default)
+        {
+            var usadas = await CategoriasAsync(escopo, ct);
+            var vistas = new HashSet<string>(CategoriasConhecidas.Todas, StringComparer.OrdinalIgnoreCase);
+            var lista = new List<string>(CategoriasConhecidas.Todas);
+
+            foreach (var categoria in usadas)
+                if (vistas.Add(categoria)) lista.Add(categoria);
+
+            // Conhecidas primeiro (a ordem do elenco), depois as inventadas;
+            // o formulario mostra na mesma ordem em que o dominio pensa.
+            return lista;
+        }
+
         private static decimal? ValidarCarga(decimal? carga, decimal maximo, string alvo)
         {
             if (carga is null) return null;
@@ -353,6 +380,19 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             // Arredonda em 1 decimal (hora com 6 minutos de precisao) para nao
             // gravar 1.666666... e exibir "1.7h" como se fosse o informado.
             return Math.Round(carga.Value, 1, MidpointRounding.AwayFromZero);
+        }
+
+        /// <summary>Data sem hora: guardar o horario faria a vitrine comparar instantes.</summary>
+        private static DateTime? ValidarData(DateTime? data) => data?.Date;
+
+        /// <summary>
+        /// Janela da oferta: fim antes do inicio e erro (400). Fim nulo = curso
+        /// continuo; inicio nulo = a vitrine nao mostra o periodo.
+        /// </summary>
+        private static void ValidarPeriodo(DateTime? inicio, DateTime? fim)
+        {
+            if (inicio.HasValue && fim.HasValue && fim.Value < inicio.Value)
+                throw new ArgumentException("A data de fim do curso nao pode ser anterior a data de inicio.");
         }
 
         /// <summary>

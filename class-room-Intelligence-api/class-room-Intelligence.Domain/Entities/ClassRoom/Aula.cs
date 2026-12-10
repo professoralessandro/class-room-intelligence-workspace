@@ -61,6 +61,21 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         /// </summary>
         public decimal? CargaHoraria { get; set; }
 
+        /// <summary>
+        /// Data de ESTRÉIA da aula (data, sem hora). O aluno so passa a ver a
+        /// aula a partir dela -- aula futura NAO aparece na lista nem no detalhe.
+        /// Nula quando a estreia e imediata (<see cref="EstreiaImediata"/>).
+        /// </summary>
+        public DateTime? DataEstreia { get; set; }
+
+        /// <summary>
+        /// True = a aula estreia assim que e publicada (visivel de imediato, sem
+        /// <see cref="DataEstreia"/>
+        /// ). False = so a partir de <see cref="DataEstreia"/>
+        /// . As duas opcoes se excluem: o servico exige exatamente uma.
+        /// </summary>
+        public bool EstreiaImediata { get; set; } = true;
+
         public bool Ativo { get; set; } = true;
 
         public Classe? Classe { get; set; }

@@ -67,6 +67,18 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         /// </summary>
         public decimal? CargaHoraria { get; set; }
 
+        /// <summary>
+        /// Inicio do curso (data, sem hora). Nula = a vitrine nao mostra o periodo.
+        /// </summary>
+        public DateTime? DataInicio { get; set; }
+
+        /// <summary>
+        /// Fim do curso (data, sem hora). Nula = curso sem data de termino
+        /// (continuo). As duas datas sao uma JANELA da oferta: o dono gentilmente
+        /// pode estender; o servico recusa o inverso (fim antes do inicio).
+        /// </summary>
+        public DateTime? DataFim { get; set; }
+
         /// <summary>Dono do projeto (Usuario.Id GUID). Preenchido do claim, jamais do DTO.</summary>
         public Guid ProfessorId { get; set; }
 
@@ -133,5 +145,37 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         public Guid ProfessorId { get; set; }
 
         public Projeto? Projeto { get; set; }
+    }
+
+    /// <summary>
+    /// Tipos de curso CONHECIDOS para o select de categoria.
+    ///
+    /// Nao e uma tabela: categoria continua sendo rotulo no curso
+    /// (<see cref="Projeto.Categoria"/>) e aceita texto livre, mas o formulario
+    /// oferece esta lista para o professor nao inventar um rotulo novo a cada
+    /// curso. Fixa no codigo de proposito -- eh um elenco editorial, muda junto
+    /// com o deploy.
+    /// </summary>
+    public static class CategoriasConhecidas
+    {
+        public static readonly IReadOnlyList<string> Todas = new[]
+        {
+            "Matematica",
+            "Portugues",
+            "Ingles",
+            "Informatica",
+            "Robotica",
+            "Programacao",
+            "Redacao",
+            "Fisica",
+            "Quimica",
+            "Biologia",
+            "Historia",
+            "Geografia",
+            "Artes",
+            "Musica",
+            "Educacao Financeira",
+            "Preparacao para Provas"
+        };
     }
 }

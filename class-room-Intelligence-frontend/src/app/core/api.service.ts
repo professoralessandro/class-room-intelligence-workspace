@@ -39,6 +39,10 @@ export class ApiService {
   listarCategorias() {
     return this.http.get<string[]>(`${base}/projetos/categorias`);
   }
+  /** Opcoes do select do formulario: tipos conhecidos + categorias ja usadas. */
+  listarCategoriasConhecidas() {
+    return this.http.get<string[]>(`${base}/projetos/categorias-conhecidas`);
+  }
   criarProjeto(payload: ProjetoPayload) {
     return this.http.post<Projeto>(`${base}/projetos`, payload);
   }
@@ -80,6 +84,9 @@ export class ApiService {
     conteudo: string;
     dataAula: string;
     cargaHoraria?: number | null;
+    /** Estreia: imediata ou numa data (exatamente uma das duas). */
+    estreiaImediata: boolean;
+    dataEstreia?: string | null;
     alunosDestinatarios: Guid[];
     materiais: Material[];
   }) {

@@ -41,6 +41,9 @@ export interface Projeto {
   categoria?: string | null;
   /** Carga horaria declarada do curso, em horas. */
   cargaHoraria?: number | null;
+  /** Inicio e fim do curso (YYYY-MM-DD; nulos = periodo nao informado). */
+  dataInicio?: string | null;
+  dataFim?: string | null;
   /** Dono primeiro (principal=true), depois os co-atuantes por nome. */
   professores: ProfessorResumo[];
   /** Aulas ativas do curso e a soma das cargas informadas nelas. */
@@ -65,6 +68,8 @@ export interface ProjetoPayload {
   resumo?: string | null;
   categoria?: string | null;
   cargaHoraria?: number | null;
+  dataInicio?: string | null;
+  dataFim?: string | null;
   preco?: number | null;
   imagemCapaFileId?: string | null;
   cor?: string | null;
@@ -121,6 +126,10 @@ export interface Aula {
   dataAula: string;
   /** Carga da aula em horas (nula = nao informada). */
   cargaHoraria?: number | null;
+  /** true = estreia na hora; false = so a partir de dataEstreia. */
+  estreiaImediata: boolean;
+  /** Data de estreia (YYYY-MM-DD) quando estreiaImediata = false. */
+  dataEstreia?: string | null;
   ativo: boolean;
   paraTurmaInteira: boolean;
   alunosDestinatarios: Guid[];

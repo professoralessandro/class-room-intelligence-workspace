@@ -65,6 +65,9 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
                 e.Property(x => x.Preco).HasColumnType("decimal(10,2)");
                 // Carga em HORAS com 1 decimal (6,1 aceita ate 99999.9 h).
                 e.Property(x => x.CargaHoraria).HasPrecision(6, 1);
+                // Data (sem hora): a vitrine compara datas, nao instantes.
+                e.Property(x => x.DataInicio).HasColumnType("date");
+                e.Property(x => x.DataFim).HasColumnType("date");
                 e.HasMany(x => x.Classes)
                     .WithOne(x => x.Projeto)
                     .HasForeignKey(x => x.ProjetoId)
@@ -138,6 +141,10 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
                 e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
                 // Mesma precisao da carga do curso: decimal em horas.
                 e.Property(x => x.CargaHoraria).HasPrecision(6, 1);
+                // Estreia por DATA: o aluno ve a aula a partir do dia, sem hora.
+                e.Property(x => x.DataEstreia).HasColumnType("date");
+                // Aulas existentes entram como estreia imediata (ver migration).
+                e.Property(x => x.EstreiaImediata).HasDefaultValue(true);
                 e.HasOne(x => x.Classe)
                     .WithMany(x => x.Aulas)
                     .HasForeignKey(x => x.ClasseId)

@@ -92,13 +92,17 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         }
 
         /// <summary>
-        /// Garante que a aula existe, esta ativa e e DESTINADA ao aluno:
+        /// Garante que a aula existe, esta ativa, JA ESTREOU e e DESTINADA ao aluno:
         /// matriculado na classe (escopo) e sem AulaAluno restringindo a outros.
+        /// Sem a checagem de estreia, o aluno concluia/avaliava por URL uma aula
+        /// que ainda nao devia enxergar.
         /// </summary>
         private async Task GarantirAulaDoAlunoAsync(Guid aulaId, Guid alunoId, CancellationToken ct)
         {
+            var hoje = DateTime.UtcNow.Date;
             var visivel = await _db.Aulas.AsNoTracking()
                 .Where(a => a.Id == aulaId && a.Ativo &&
+                            (a.EstreiaImediata || (a.DataEstreia != null && a.DataEstreia <= hoje)) &&
                             a.Classe!.Matriculas.Any(m => m.AlunoId == alunoId && m.Ativo) &&
                             (!a.Destinatarios.Any() || a.Destinatarios.Any(d => d.AlunoId == alunoId)))
                 .AnyAsync(ct);

@@ -31,6 +31,12 @@ namespace ClassRoomIntelligence.Application.Interfaces
 
         /// <summary>Categorias distintas dos cursos visiveis (para o filtro da tela).</summary>
         Task<IReadOnlyList<string>> CategoriasAsync(EscopoUsuario escopo, CancellationToken ct = default);
+
+        /// <summary>
+        /// Tipos de curso CONHECIDOS para o select do formulario (fixos no
+        /// dominio) mais as categorias ja usadas nos cursos visiveis, sem repetir.
+        /// </summary>
+        Task<IReadOnlyList<string>> CategoriasConhecidasAsync(EscopoUsuario escopo, CancellationToken ct = default);
     }
 
     public interface IClasseService
