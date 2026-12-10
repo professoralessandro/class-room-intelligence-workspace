@@ -557,3 +557,208 @@ namespace ClassRoomIntelligence.Application.Dtos
         public string Situacao { get; set; } = "PENDENTE";
     }
 }
+
+namespace ClassRoomIntelligence.Application.Dtos
+{
+    // =========================================================================
+    // DASHBOARD (CRI-010)
+    // =========================================================================
+    // Regra de ouro do painel: cada numero responde a UMA pergunta de decisao
+    // ("preciso agir agora?") e e CALCULADO, nunca digitado. Por isso as datas
+    // de "hoje" e "daqui a 7 dias" sao as do SERVIDOR (UTC), e todas as
+    // agregoes sao feitas no SQL (COUNT/AVG/SUM) -- o painel nao carrega
+    // entidades na memoria.
+    // =========================================================================
+
+    /// <summary>
+    /// Painel do usuario logado. PROFESSOR recebe o bloco dos SEUS cursos;
+    /// ADMIN recebe o dos seus cursos E o da escola inteira (Escola != null).
+    /// </summary>
+    public sealed class DashboardDto
+    {
+        public string Perfil { get; set; } = string.Empty;
+        public DateTime GeradoEm { get; set; }
+
+        /// <summary>Meus cursos (professor/ADMIN). Nulo se nao houver vinculo de professor.</summary>
+        public DashboardProfessorDto? Professor { get; set; }
+
+        /// <summary>Visao da escola inteira. So para ADMIN.</summary>
+        public DashboardEscolaDto? Escola { get; set; }
+    }
+
+    /// <summary>Par de (rotulo, quantidade) para os graficos de barra horizontal.</summary>
+    public sealed class ContagemDto
+    {
+        public string Rotulo { get; set; } = string.Empty;
+        public int Quantidade { get; set; }
+    }
+
+    /// <summary>
+    /// Taxa de conclusao das AULAS PASSADAS: quantas ja tiveram pelo menos um
+    /// aluno concluindo, de quantas ja aconteceram. O denominador e a AULA (e
+    /// nao a linha de progresso): sem nenhum progresso registrado, "0 de 0"
+    /// nao dizia nada -- visto na tela.
+    /// </summary>
+    public sealed class ConclusaoDto
+    {
+        public int Concluidas { get; set; }
+        public int Total { get; set; }
+        public double Percentual => Total == 0 ? 0 : Math.Round(Concluidas * 100d / Total, 1);
+    }
+
+    /// <summary>Curso do professor com as metricas que pedem decisao.</summary>
+    public sealed class CursoPainelDto
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; } = string.Empty;
+        public string? Categoria { get; set; }
+        public bool Ativo { get; set; }
+
+        /// <summary>Aluno responsavel apontado pelo ADMIN (null = o dono).</summary>
+        public string? ResponsavelNome { get; set; }
+
+        public int QuantidadeTurmas { get; set; }
+        public int QuantidadeAlunos { get; set; }
+        public int QuantidadeAulas { get; set; }
+
+        /// <summary>Aulas da semana que vem (hoje..+7) -- o que esta por vir.</summary>
+        public int AulasProximas { get; set; }
+
+        /// <summary>Aulas com data no PASSADO que nenhum aluno concluiu nem comentou: conteudo afogado.</summary>
+        public int AulasSemEngajamento { get; set; }
+
+        public double MediaAvaliacao { get; set; }
+        public int QuantidadeAvaliacoes { get; set; }
+        public ConclusaoDto Conclusao { get; set; } = new();
+    }
+
+    /// <summary>Aluno sob o professor, com o que decide acompanhamento.</summary>
+    public sealed class AlunoPainelDto
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string? Telefone { get; set; }
+
+        /// <summary>Quantas aulas do professor este aluno JA podia ver.</summary>
+        public int AulasDisponiveis { get; set; }
+        public int Concluidas { get; set; }
+        public int EmAtraso { get; set; }
+
+        /// <summary>0..100 (concluidas / aulas disponiveis).</summary>
+        public double PercentualConclusao => AulasDisponiveis == 0 ? 0 : Math.Round(Concluidas * 100d / AulasDisponiveis, 1);
+
+        /// <summary>Media das estrelas que ele deu (0 = nunca avaliou).</summary>
+        public double MediaNotas { get; set; }
+        public int Avaliacoes { get; set; }
+
+        /// <summary>Aluno sem nenhuma conclusao de um conjunto com aulas disponiveis.</summary>
+        public bool SemProgresso => AulasDisponiveis > 0 && Concluidas == 0;
+    }
+
+    /// <summary>Item acionavel: "o que fazer agora", com o destino da tela.</summary>
+    public sealed class DecisaoDto
+    {
+        /// <summary>ALTA | MEDIA | BAIXA.</summary>
+        public string Prioridade { get; set; } = "MEDIA";
+        public string Titulo { get; set; } = string.Empty;
+        public string Detalhe { get; set; } = string.Empty;
+        /// <summary>Rota do frontend (ex.: /app/aulas) e o texto do botao.</summary>
+        public string Rota { get; set; } = string.Empty;
+        public string Acao { get; set; } = "Ver";
+    }
+
+    /// <summary>Bloco do professor: os SEUS cursos, alunos e numeros somados.</summary>
+    public sealed class DashboardProfessorDto
+    {
+        public int QuantidadeCursos { get; set; }
+        public int Turmas { get; set; }
+        public int Alunos { get; set; }
+        public int Aulas { get; set; }
+
+        /// <summary>Aulas de hoje em diante (todas as turmas dos meus cursos).</summary>
+        public int AulasProximas { get; set; }
+        /// <summary>Aulas HOJE (o que acontece agora).</summary>
+        public int AulasHoje { get; set; }
+        /// <summary>Aulas passadas que ninguem concluiu nem comentou.</summary>
+        public int AulasSemEngajamento { get; set; }
+        /// <summary>Aulas com data passada e zero alunos que concluiram.</summary>
+        public int AulasSemConclusao { get; set; }
+
+        public double MediaAvaliacao { get; set; }
+        public int QuantidadeAvaliacoes { get; set; }
+        public ConclusaoDto Conclusao { get; set; } = new();
+
+        /// <summary>Alunos com aula disponivel e nenhuma conclusao -- o \"quem sumiu\".</summary>
+        public int AlunosSemProgresso { get; set; }
+
+        /// <summary>Lista de decisoes (ordenada por prioridade).</summary>
+        public List<DecisaoDto> Decisoes { get; set; } = new();
+
+        /// <summary>Ranking de cursos (o que esta em risco primeiro).</summary>
+        public List<CursoPainelDto> Cursos { get; set; } = new();
+
+        /// <summary>Alunos em risco (sem progresso / em atraso), do maior risco para o menor.</summary>
+        public List<AlunoPainelDto> AlunosEmRisco { get; set; } = new();
+
+        /// <summary>Proximas aulas (hoje em diante) para o "o que vem agora".</summary>
+        public List<AulaPainelDto> ProximasAulas { get; set; } = new();
+
+        /// <summary>Distribuicao de conclusao das aulas passadas (Concluida / Parcial / Sem conclusao).</summary>
+        public List<ContagemDto> SituacaoDasAulas { get; set; } = new();
+    }
+
+    public sealed class AulaPainelDto
+    {
+        public Guid Id { get; set; }
+        public string Titulo { get; set; } = string.Empty;
+        public string CursoNome { get; set; } = string.Empty;
+        public string ClasseNome { get; set; } = string.Empty;
+        public DateTime DataAula { get; set; }
+        public int Concluidas { get; set; }
+        public int Destinatarios { get; set; }
+    }
+
+    /// <summary>Bloco da escola inteira (ADMIN).</summary>
+    public sealed class DashboardEscolaDto
+    {
+        public int Professores { get; set; }
+        public int Alunos { get; set; }
+        public int QuantidadeCursos { get; set; }
+        public int Turmas { get; set; }
+        public int Aulas { get; set; }
+
+        /// <summary>Usuarios ativos x inativos (o ADMIN decide sobre contas).</summary>
+        public int UsuariosAtivos { get; set; }
+        public int UsuariosInativos { get; set; }
+
+        /// <summary>Alunos ativos sem NENHUM curso (fora do escopo da plataforma).</summary>
+        public int AlunosSemCurso { get; set; }
+
+        /// <summary>Alunos sem telefone (WhatsApp nao alcança).</summary>
+        public int AlunosSemTelefone { get; set; }
+
+        public int AulasProximas { get; set; }
+        public int AulasHoje { get; set; }
+        public int AulasSemEngajamento { get; set; }
+        public double MediaAvaliacao { get; set; }
+        public ConclusaoDto Conclusao { get; set; } = new();
+
+        /// <summary>Cursos do catalogo por categoria (top 10) -- onde a oferta se concentra.</summary>
+        public List<ContagemDto> CursosPorCategoria { get; set; } = new();
+
+        /// <summary>Alunos por curso (top 10) -- onde esta a base.</summary>
+        public List<ContagemDto> AlunosPorCurso { get; set; } = new();
+
+        /// <summary>Aulas por professor (da aula) -- quem esta carregando o conteudo.</summary>
+        public List<ContagemDto> AulasPorProfessor { get; set; } = new();
+
+        public List<DecisaoDto> Decisoes { get; set; } = new();
+
+        /// <summary>Escritas do dia na trilha de auditoria (RN09): atividade recente.</summary>
+        public int EscritasHoje { get; set; }
+
+        /// <summary>Ultimas escritas (5), para o ADMIN ver o que mudou.</summary>
+        public List<AuditoriaDto> UltimasEscritas { get; set; } = new();
+    }
+}

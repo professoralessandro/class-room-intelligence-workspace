@@ -27,6 +27,11 @@ export const routes: Routes = [
         title: 'Inicio · Class Room Intelligence',
       },
       {
+        path: 'dashboard',
+        loadComponent: () => import('./pages/dashboard/dashboard.component').then((m) => m.DashboardComponent),
+        title: 'Dashboard · Class Room Intelligence',
+      },
+      {
         path: 'projetos',
         loadComponent: () => import('./pages/projetos/projetos.component').then((m) => m.ProjetosComponent),
         title: 'Projetos · Class Room Intelligence',

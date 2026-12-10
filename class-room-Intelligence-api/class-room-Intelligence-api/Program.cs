@@ -44,6 +44,7 @@ builder.Services.AddScoped<IConversaService, ConversaService>();
 builder.Services.AddScoped<IAuditoriaService, AuditoriaService>();
 builder.Services.AddScoped<IUsuarioService, UsuarioService>();
 builder.Services.AddScoped<IPerfilService, PerfilService>();
+builder.Services.AddScoped<IDashboardService, DashboardService>();
 
 // ============================================================================
 // WHATSAPP (RN08) - outbox + dispatcher em background

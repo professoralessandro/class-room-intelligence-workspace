@@ -249,3 +249,130 @@ export interface UsuarioPayload {
   fotoFileId?: string | null;
   projetoIds: Guid[];
 }
+
+// =============================================================================
+// DASHBOARD (CRI-010)
+// =============================================================================
+export interface Dashboard {
+  perfil: string;
+  geradoEm: string;
+  /** Bloco dos meus cursos (professor/ADMIN com vinculo). */
+  professor?: DashboardProfessor | null;
+  /** Escola inteira -- so ADMIN. */
+  escola?: DashboardEscola | null;
+}
+
+export interface Contagem {
+  rotulo: string;
+  quantidade: number;
+}
+
+export interface Conclusao {
+  concluidas: number;
+  total: number;
+  percentual: number;
+}
+
+export interface CursoPainel {
+  id: Guid;
+  nome: string;
+  categoria?: string | null;
+  ativo: boolean;
+  responsavelNome?: string | null;
+  quantidadeTurmas: number;
+  quantidadeAlunos: number;
+  quantidadeAulas: number;
+  aulasProximas: number;
+  aulasSemEngajamento: number;
+  mediaAvaliacao: number;
+  quantidadeAvaliacoes: number;
+  conclusao: Conclusao;
+}
+
+export interface AlunoPainel {
+  id: Guid;
+  nome: string;
+  email: string;
+  telefone?: string | null;
+  aulasDisponiveis: number;
+  concluidas: number;
+  emAtraso: number;
+  percentualConclusao: number;
+  mediaNotas: number;
+  avaliacoes: number;
+  semProgresso: boolean;
+}
+
+export type PrioridadeDecisao = 'ALTA' | 'MEDIA' | 'BAIXA';
+
+export interface Decisao {
+  prioridade: PrioridadeDecisao;
+  titulo: string;
+  detalhe: string;
+  rota: string;
+  acao: string;
+}
+
+export interface AulaPainel {
+  id: Guid;
+  titulo: string;
+  cursoNome: string;
+  classeNome: string;
+  dataAula: string;
+  concluidas: number;
+  destinatarios: number;
+}
+
+export interface DashboardProfessor {
+  quantidadeCursos: number;
+  turmas: number;
+  alunos: number;
+  aulas: number;
+  aulasProximas: number;
+  aulasHoje: number;
+  aulasSemEngajamento: number;
+  aulasSemConclusao: number;
+  mediaAvaliacao: number;
+  quantidadeAvaliacoes: number;
+  conclusao: Conclusao;
+  alunosSemProgresso: number;
+  decisoes: Decisao[];
+  cursos: CursoPainel[];
+  alunosEmRisco: AlunoPainel[];
+  proximasAulas: AulaPainel[];
+  situacaoDasAulas: Contagem[];
+}
+
+export interface AuditoriaResumo {
+  id: Guid;
+  data?: string | null;
+  usuarioEmail?: string | null;
+  perfil: string;
+  metodo: string;
+  caminho: string;
+  statusCode: number;
+  recurso?: string | null;
+}
+
+export interface DashboardEscola {
+  professores: number;
+  alunos: number;
+  quantidadeCursos: number;
+  turmas: number;
+  aulas: number;
+  usuariosAtivos: number;
+  usuariosInativos: number;
+  alunosSemCurso: number;
+  alunosSemTelefone: number;
+  aulasProximas: number;
+  aulasHoje: number;
+  aulasSemEngajamento: number;
+  mediaAvaliacao: number;
+  conclusao: Conclusao;
+  cursosPorCategoria: Contagem[];
+  alunosPorCurso: Contagem[];
+  aulasPorProfessor: Contagem[];
+  decisoes: Decisao[];
+  escritasHoje: number;
+  ultimasEscritas: AuditoriaResumo[];
+}

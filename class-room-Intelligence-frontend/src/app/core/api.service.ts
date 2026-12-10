@@ -4,6 +4,7 @@ import { environment } from '../../environments/environment';
 import {
   AlunoDetalhe,
   AlunoResumo,
+  Dashboard,
   Guid,
   Aula,
   Classe,
@@ -42,6 +43,12 @@ export class ApiService {
   /** Opcoes do select do formulario: tipos conhecidos + categorias ja usadas. */
   listarCategoriasConhecidas() {
     return this.http.get<string[]>(`${base}/projetos/categorias-conhecidas`);
+  }
+
+  // ---------------- Dashboard ----------------
+  /** Painel do usuario logado: professor (seus cursos) e ADMIN (escola inteira). */
+  obterDashboard() {
+    return this.http.get<Dashboard>(`${base}/dashboard`);
   }
   criarProjeto(payload: ProjetoPayload) {
     return this.http.post<Projeto>(`${base}/projetos`, payload);

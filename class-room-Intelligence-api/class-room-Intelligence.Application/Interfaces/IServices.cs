@@ -124,4 +124,14 @@ namespace ClassRoomIntelligence.Application.Interfaces
         Task<IReadOnlyList<AuditoriaDto>> ListarAsync(
             string? recurso, Guid? usuarioId, DateTime? de, DateTime? ate, int limite, EscopoUsuario escopo, CancellationToken ct = default);
     }
+
+    /// <summary>
+    /// Dashboard (CRI-010). O escopo decide o formato: PROFESSOR/ADMIN recebem
+    /// o painel dos SEUS cursos; ADMIN recebe tambem o painel da escola inteira.
+    /// Tudo e agregado em SQL (sem carregar as entidades na memoria).
+    /// </summary>
+    public interface IDashboardService
+    {
+        Task<DashboardDto> ObterAsync(EscopoUsuario escopo, CancellationToken ct = default);
+    }
 }
