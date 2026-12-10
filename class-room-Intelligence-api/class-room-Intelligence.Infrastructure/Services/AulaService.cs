@@ -48,6 +48,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             if (ate.HasValue) q = q.Where(a => a.DataAula < ate.Value.Date.AddDays(1));
 
             var aulas = await Projetar(q.OrderByDescending(a => a.DataAula)).ToListAsync(ct);
+            await PreencherVideosAsync(aulas, ct);
             await PreencherProfessoresAsync(aulas, ct);
             await PreencherProgressoDoSolicitanteAsync(aulas, escopo, ct);
             return aulas;
@@ -144,6 +145,48 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         }
 
         /// <summary>
+        /// Preenche <see cref="MaterialDto.Video"/> depois da consulta (CRI-009).
+        ///
+        /// Os dados para a decisao vem do BANCO: o DTO projetado nao traz
+        /// <c>MaterialVideo</c> (e propriedade [NotMapped]) e ler Tipo/FileId/Url
+        /// dele daria sempre null. Nao da para decidir dentro do SQL: envolve
+        /// regex (YouTube) e <c>NotMapped</c>, que o provider nao traduz.
+        ///
+        /// A URL do ARQUIVO nao e montada aqui: o cliente a deriva do FileId com
+        /// o mesmo helper da foto/PDF (`storage.publicFileUrl`), que ja resolve o
+        /// prefixo do proxy. Uma URL absoluta aqui exigiria a API saber a URL
+        /// publica da Storage (depende do ambiente).
+        /// </summary>
+        private async Task PreencherVideosAsync(IReadOnlyList<AulaDto> aulas, CancellationToken ct)
+        {
+            var ids = aulas.Select(a => a.Id).ToList();
+            if (ids.Count == 0) return;
+
+            var brutos = await _db.AulaMateriais.AsNoTracking()
+                .Where(m => ids.Contains(m.AulaId))
+                .Select(m => new { m.Id, m.Tipo, m.ArquivoFileId, m.UrlExterna })
+                .ToListAsync(ct);
+
+            var porId = brutos.ToDictionary(m => m.Id);
+
+            foreach (var material in aulas.SelectMany(a => a.Materiais))
+            {
+                // Materiais novos (DTO sem Id vindo do banco) nao tem decisao.
+                if (!porId.TryGetValue(material.Id, out var bruto)) continue;
+
+                var decisao = MaterialVideoResolver.Resolver(bruto.Tipo, bruto.ArquivoFileId, bruto.UrlExterna);
+                if (decisao is null) continue;
+
+                material.Video = new VideoReproducaoDto
+                {
+                    Fonte = decisao.Fonte,
+                    VideoYoutubeId = decisao.YouTubeId,
+                    Url = decisao.Url
+                };
+            }
+        }
+
+        /// <summary>
         /// Preenche, em cada aula, o progresso do ALUNO que fez a requisicao.
         ///
         /// Sem isto a LISTAGEM nao sabia se o aluno ja concluiu: a tela mostrava
@@ -181,6 +224,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             var dto = await Projetar(Visiveis(escopo).Where(a => a.Id == id)).FirstOrDefaultAsync(ct);
             if (dto is null) throw new KeyNotFoundException($"Aula {id} nao encontrada.");   // -> 404
 
+            await PreencherVideosAsync(new[] { dto }, ct);
             await PreencherProfessoresAsync(new[] { dto }, ct);
 
             // Secao 4.2 do FEATURE: o DETALHE traz os comentarios visiveis. A
@@ -429,7 +473,10 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 Materiais = a.Materiais.OrderBy(m => m.Ordem).Select(m => new MaterialDto
                 {
                     Id = m.Id, Tipo = m.Tipo, ArquivoFileId = m.ArquivoFileId,
-                    UrlExterna = m.UrlExterna, Titulo = m.Titulo, Descricao = m.Descricao, Ordem = m.Ordem
+                    UrlExterna = m.UrlExterna, Titulo = m.Titulo, Descricao = m.Descricao, Ordem = m.Ordem,
+                    // A DECISAO de reproducao vem do dominio, mas fica para depois
+                    // da materializacao: ela envolve regex (YouTube) e a URL do
+                    // arquivo, que o SQL nao traduz. Ver PreencherVideos.
                 }).ToList(),
                 // RN11: o rating e publico a quem ve a aula.
                 MediaNotas = _db.AulaProgressos.Where(p => p.AulaId == a.Id && p.Ativo && p.Nota != null)

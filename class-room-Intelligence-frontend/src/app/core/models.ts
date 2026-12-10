@@ -117,6 +117,19 @@ export interface Material {
   titulo?: string | null;
   descricao?: string | null;
   ordem?: number;
+  /** Reproducao de VIDEO decidida pelo servidor (CRI-009). */
+  video?: VideoReproducao | null;
+}
+
+/** Como tocar o video: iframe do YouTube, arquivo (player) ou link externo. */
+export type VideoFonte = 'Youtube' | 'Arquivo' | 'Link' | 'Desconhecido';
+
+export interface VideoReproducao {
+  fonte: VideoFonte;
+  /** Preenchido quando fonte = Youtube (nome do backend: VideoYoutubeId). */
+  videoYoutubeId?: string | null;
+  /** Preenchido quando fonte = Link (pagina externa). */
+  url?: string | null;
 }
 
 export interface ProgressoAula {

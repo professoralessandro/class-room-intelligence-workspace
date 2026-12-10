@@ -113,6 +113,15 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         [MaxLength(1000)]
         public string? UrlExterna { get; set; }
 
+        /// <summary>
+        /// Como o material de VIDEO pode ser reproduzido DENTRO da plataforma
+        /// (CRI-009). Null = nao e video ou nao ha player embutivel. A regra fica
+        /// no dominio (`MaterialVideoResolver`) para o front nao repetir o regex
+        /// do YouTube -- ele so renderiza o que vier decidido daqui.
+        /// </summary>
+        [NotMapped]
+        public MaterialVideo? Video => MaterialVideoResolver.Resolver(Tipo, ArquivoFileId, UrlExterna);
+
         [MaxLength(150)]
         public string? Titulo { get; set; }
 
@@ -186,6 +195,82 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         public VisibilidadeComentario Visibilidade { get; set; } = VisibilidadeComentario.Publico;
 
         public bool Ativo { get; set; } = true;
+    }
+
+    /// <summary>Como um material de video se reproduz (CRI-009).</summary>
+    public enum VideoFonte
+    {
+        /// <summary>Iframe do YouTube (id em <see cref="MaterialVideo.YouTubeId"/>).</summary>
+        Youtube = 1,
+        /// <summary>Arquivo da Storage API: player &lt;video&gt; direto na URL do FileId.</summary>
+        Arquivo = 2,
+        /// <summary>Pagina externa que nao aceita embed (abre em nova aba).</summary>
+        Link = 3,
+        /// <summary>Material de video sem arquivo e sem link (cadastro incompleto).</summary>
+        Desconhecido = 4
+    }
+
+    /// <summary>
+    /// Decisao "como isso se reproduz" para um material. A URL do ARQUIVO nao
+    /// vem aqui: o cliente monta a partir do FileId, o mesmo caminho da foto e
+    /// do PDF.
+    /// </summary>
+    public sealed record MaterialVideo(VideoFonte Fonte, string? YouTubeId = null, string? Url = null);
+
+    /// <summary>
+    /// Regra UNICA de "isso e um video reproduzivel?" -- usada pelo servico ao
+    /// projetar o DTO. A ordem importa: YouTube ganha de arquivo (um link do
+    /// YouTube colado como "Video" tambem deve tocar embutido), arquivo ganha
+    /// de link (o arquivo e nosso e sempre reproduz), e um link qualquer de
+    /// video e a ultima tentativa (o site pode recusar embed).
+    /// </summary>
+    public static class MaterialVideoResolver
+    {
+        public static MaterialVideo? Resolver(TipoMaterial tipo, Guid? arquivoFileId, string? urlExterna)
+        {
+            if (tipo is not (TipoMaterial.Video or TipoMaterial.Youtube)) return null;
+
+            var yt = ExtrairId(urlExterna);
+            if (yt is not null) return new MaterialVideo(VideoFonte.Youtube, yt);
+
+            if (arquivoFileId.HasValue) return new MaterialVideo(VideoFonte.Arquivo);
+
+            // Link DIRETO de arquivo de video (.mp4/.webm/.ogg...): toca no player
+            // nativo. Tratar como "pagina externa" foi o defeito do E2E -- o aluno
+            // caia num botao "Assistir em nova aba" para um MP4 que toca aqui.
+            if (EhArquivoDeVideo(urlExterna)) return new MaterialVideo(VideoFonte.Arquivo);
+
+            return string.IsNullOrWhiteSpace(urlExterna)
+                ? new MaterialVideo(VideoFonte.Desconhecido)
+                : new MaterialVideo(VideoFonte.Link, Url: urlExterna);
+        }
+
+        /// <summary>URL aponta para um arquivo de video que o &lt;video&gt; sabe tocar?</summary>
+        public static bool EhArquivoDeVideo(string? url)
+        {
+            if (string.IsNullOrWhiteSpace(url)) return false;
+
+            // Sem extensao (ou com query string), o Content-Type decide. Nao vale
+            // fazer HEAD aqui (o resolver e puro/sincrono): o criterio e a
+            // extensao conhecida ou o padrao /arquivo.mp4?...
+            var caminho = url.Split('?', '#')[0];
+            return System.Text.RegularExpressions.Regex.IsMatch(
+                caminho, @"\.(mp4|m4v|webm|ogv|ogg|mov)$",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        }
+
+        /// <summary>
+        /// Id de 11 caracteres do YouTube em qualquer formato de URL
+        /// (watch?v=, youtu.be/, embed/, shorts/, live/). Null = nao e YouTube.
+        /// </summary>
+        public static string? ExtrairId(string? url)
+        {
+            if (string.IsNullOrWhiteSpace(url)) return null;
+            var m = System.Text.RegularExpressions.Regex.Match(
+                url, @"(?:youtube\.com/(?:watch\?v=|embed/|shorts/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return m.Success ? m.Groups[1].Value : null;
+        }
     }
 }
 

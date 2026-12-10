@@ -208,6 +208,32 @@ namespace ClassRoomIntelligence.Application.Dtos
         public string? Titulo { get; set; }
         public string? Descricao { get; set; }
         public int Ordem { get; set; }
+
+        /// <summary>
+        /// Reproducao de VIDEO pronta para a tela (CRI-009). Nulo = nao e video.
+        /// O front nao decide nada: usa <see cref="VideoReproducaoDto.Fonte"/>.
+        /// </summary>
+        public VideoReproducaoDto? Video { get; set; }
+    }
+
+    /// <summary>
+    /// Como tocar o video (CRI-009). <see cref="Fonte"/>:
+    ///   Youtube -> <see cref="VideoReproducaoDto.VideoYoutubeId"/> (iframe do youtube-nocookie);
+    ///   Arquivo -> <see cref="Url"/> (URL publica do FileId; player &lt;video&gt;);
+    ///   Link    -> <see cref="Url"/> (externo, sem garantia de embed).
+    /// </summary>
+    public sealed class VideoReproducaoDto
+    {
+        public VideoFonte Fonte { get; set; }
+
+        /// <summary>
+        /// Id do YouTube. Nome sem "YouTubeId" de proposito: o JSON sai em
+        /// camelCase e `YouTubeId` viraria `youTubeId` (o Y inicial e uma letra
+        /// no meio do PascalCase) -- o front esperava `youtubeId` e recebia null.
+        /// </summary>
+        public string? VideoYoutubeId { get; set; }
+
+        public string? Url { get; set; }
     }
 
     public sealed class AulaRequestDto

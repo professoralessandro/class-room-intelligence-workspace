@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
@@ -151,6 +152,53 @@ import { StorageFilesService } from '../../core/storage-files.service';
                   @if (a.materiais.length) {
                     <div class="materiais">
                       @for (m of a.materiais; track m.id) {
+                        <!-- VIDEO (CRI-009): player em escala grande, dentro da
+                             plataforma. YouTube = iframe; arquivo = <video>;
+                             link sem embed = botao para nova aba. -->
+                        @if (m.video; as video) {
+                          <div class="video-player">
+                            @switch (video.fonte) {
+                              @case ('Youtube') {
+                                <iframe
+                                  [src]="youtubeEmbed(video.videoYoutubeId!)"
+                                  [title]="'Video: ' + (m.titulo || 'Aula')"
+                                  loading="lazy"
+                                  referrerpolicy="strict-origin-when-cross-origin"
+                                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                  allowfullscreen></iframe>
+                              }
+                              @case ('Arquivo') {
+                                <!-- FileId = arquivo na Storage; sem FileId = link
+                                     direto de arquivo (ex.: .mp4). -->
+                                <video
+                                  [src]="m.arquivoFileId ? storage.publicFileUrl(m.arquivoFileId) : m.urlExterna!"
+                                  controls preload="metadata" playsinline
+                                  [attr.aria-label]="'Video: ' + (m.titulo || 'Aula')">
+                                  Seu navegador nao reproduz este video.
+                                  <a [href]="m.arquivoFileId ? storage.publicFileUrl(m.arquivoFileId) : m.urlExterna!"
+                                     target="_blank" rel="noopener">Abrir o arquivo</a>.
+                                </video>
+                              }
+                              @case ('Link') {
+                                <div class="video-externo">
+                                  <p class="small muted">Este video esta num site externo que nao permite exibir aqui.</p>
+                                  <a class="btn btn-primary btn-sm" [href]="video.url!" target="_blank" rel="noopener">
+                                    Assistir em nova aba
+                                  </a>
+                                </div>
+                              }
+                              @default {
+                                <div class="video-externo">
+                                  <p class="small muted">Video sem arquivo ou link. Edite a aula para anexar o video.</p>
+                                </div>
+                              }
+                            }
+                            <div class="video-legenda">
+                              <strong class="small">{{ m.titulo || rotuloTipo(m.tipo) }}</strong>
+                              <span class="badge badge-neutral">{{ rotuloTipo(m.tipo) }}</span>
+                            </div>
+                          </div>
+                        } @else {
                         <div class="material">
                           @if (youtubeId(m); as yt) {
                             <a class="preview yt" [href]="m.urlExterna!" target="_blank" rel="noopener"
@@ -181,6 +229,7 @@ import { StorageFilesService } from '../../core/storage-files.service';
                             }
                           </div>
                         </div>
+                        }
 
                         @if (pdfPreview(m); as pdfUrl) {
                           <iframe class="pdf" [src]="pdfUrl" title="Pre-visualizacao do PDF"></iframe>
@@ -480,6 +529,26 @@ import { StorageFilesService } from '../../core/storage-files.service';
     .acoes-material { gap: .3rem; flex-wrap: wrap; }
     .pdf { width: 100%; height: 520px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
 
+    /* Player de video (CRI-009): 16:9, largura total da aula, escuro por
+       dentro -- video em moldura clara "brilha" na tela. O iframe e o <video>
+       ocupam tudo; a legenda fica embaixo, com titulo e tipo. */
+    .video-player {
+      display: flex; flex-direction: column; gap: .4rem; width: 100%;
+    }
+    .video-player iframe,
+    .video-player video {
+      width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: var(--r-md);
+      background: #000; display: block; box-shadow: var(--shadow-sm);
+    }
+    .video-player iframe { max-height: 68vh; }
+    .video-legenda { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+    .video-externo {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: .6rem; width: 100%; aspect-ratio: 16 / 9; max-height: 48vh;
+      border: 1px dashed var(--line); border-radius: var(--r-md); background: var(--canvas);
+      padding: 1rem; text-align: center;
+    }
+
     /* Progresso + estrelas (RN11). */
     .progresso { display: flex; flex-direction: column; gap: .5rem; padding: .8rem; border: 1px dashed var(--line); border-radius: var(--r-md); background: var(--canvas); }
     .concluida-badge { color: #15803d; font-weight: 700; font-size: .9rem; }
@@ -539,6 +608,19 @@ export class AulasComponent {
   readonly auth = inject(AuthService);
   readonly storage = inject(StorageFilesService);
   readonly perfilFoto = inject(PerfilFotoService);
+  private readonly sanitizer = inject(DomSanitizer);
+
+  /**
+   * Cache dos iframes do YouTube por id (CRI-009).
+   *
+   * Por que nao `[src]="url"` direto: o Angular trata `iframe.src` como URL de
+   * RECURSO e aplica sanitizacao; um valor que ele nao reconhece vira
+   * `unsafe:`/some, e o video fica em branco (o defeito pego no E2E). Como a URL
+   * e montada por NOS a partir de um id de 11 caracteres (regex no servidor),
+   * `bypassSecurityTrustResourceUrl` e seguro aqui. O cache evita recriar o
+   * objeto a cada ciclo de deteccao de mudanca (o que recarregaria o iframe).
+   */
+  private readonly embeds = new Map<string, SafeResourceUrl>();
 
   readonly aulas = signal<Aula[]>([]);
   readonly classes = signal<Classe[]>([]);
@@ -857,10 +939,16 @@ export class AulasComponent {
     const file = input.files?.[0];
     if (!file) return;
 
-    // A Storage API limita upload a 5 MB (RequestSizeLimit nos endpoints).
-    // Falhar aqui evita uma ida ao servidor que terminaria em 413 generico.
-    if (file.size > 5 * 1024 * 1024) {
-      this.erroMaterial.set('Arquivo acima de 5 MB. Para videos, use um link do YouTube.');
+    // A Storage API limita o upload a 5 MB (RequestSizeLimit). Video tem faixa
+    // propria (CRI-009): o arquivo vai em base64 (~33% maior), entao 5 MB de
+    // video viraria ~6,7 MB e o limite do endpoint mataria o upload. 24 MB de
+    // arquivo ~ 32 MB em base64, que o nginx (36m) e o proxy aceitam; acima
+    // disso, o caminho e o link do YouTube (sem upload).
+    const limite = file.type.startsWith('video/') ? 24 * 1024 * 1024 : 5 * 1024 * 1024;
+    if (file.size > limite) {
+      this.erroMaterial.set(file.type.startsWith('video/')
+        ? 'Video acima de 24 MB. Envie um arquivo menor ou use um link do YouTube.'
+        : 'Arquivo acima de 5 MB. Para videos grandes, use um link do YouTube.');
       input.value = '';
       return;
     }
@@ -952,6 +1040,21 @@ export class AulasComponent {
 
   thumbnailYoutube(ytId: string): string {
     return `url(https://img.youtube.com/vi/${ytId}/hqdefault.jpg)`;
+  }
+
+  /**
+   * URL do iframe do YouTube (CRI-009). `youtube-nocookie` evita cookies de
+   * rastreamento antes do play (politica de privacidade das escolas);
+   * `rel=0` limita os "videos sugeridos" ao mesmo canal.
+   */
+  youtubeEmbed(ytId: string): SafeResourceUrl {
+    const cache = this.embeds.get(ytId);
+    if (cache) return cache;
+    const url = this.sanitizer.bypassSecurityTrustResourceUrl(
+      `https://www.youtube-nocookie.com/embed/${ytId}?rel=0&modestbranding=1`,
+    );
+    this.embeds.set(ytId, url);
+    return url;
   }
 
   typeImagem(m: Material): boolean {
