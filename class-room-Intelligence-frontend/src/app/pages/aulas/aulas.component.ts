@@ -8,7 +8,7 @@ import { catchError, map } from 'rxjs/operators';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { mensagemErro } from '../../core/auth.interceptor';
-import { Aula, Classe, Comentario, Guid, Material, ProfessorResumo, ProgressoAula, Projeto, TipoMaterial, Visibilidade } from '../../core/models';
+import { Aula, Classe, Comentario, FormularioAula, FormularioAulaPainel, Guid, Material, PerguntaFormularioPayload, ProfessorResumo, ProgressoAula, Projeto, RespostaItem, TipoMaterial, TipoPergunta, Visibilidade } from '../../core/models';
 import { rotuloStatus, statusDaAula } from '../../core/aula-status';
 import { PerfilFotoService } from '../../core/perfil-foto.service';
 import { StorageFilesService } from '../../core/storage-files.service';
@@ -106,7 +106,7 @@ import { StorageFilesService } from '../../core/storage-files.service';
                   </div>
                   <div>
                     <h3>{{ a.titulo }}</h3>
-                    <span class="muted small">{{ a.classeNome }} · {{ a.materiais.length }} material(is)@if (a.cargaHoraria) { · {{ a.cargaHoraria | number:'1.0-1' }}h }@if (!a.estreiaImediata && a.dataEstreia) { · estreia {{ a.dataEstreia.slice(0, 10) }} }</span>
+                    <span class="muted small">{{ a.classeNome }} · {{ a.materiais.length }} material(is)@if (a.cargaHoraria) { · {{ a.cargaHoraria | number:'1.0-1' }}h }@if (a.formulario) { · formulario }@if (!a.estreiaImediata && a.dataEstreia) { · estreia {{ a.dataEstreia.slice(0, 10) }} }</span>
                     @if (a.professores.length) {
                       <div class="muted small">{{ nomesProfessores(a) }}</div>
                     }
@@ -273,6 +273,137 @@ import { StorageFilesService } from '../../core/storage-files.service';
                       <span class="estrelas-leitura">{{ estrelasCheias(a.mediaNotas) }}</span>
                       <span class="small muted">{{ a.mediaNotas.toFixed(1) }} · {{ a.quantidadeAvaliacoes }} avaliacao(oes)</span>
                     </div>
+                  }
+
+                  <!-- FORMULARIO DA AULA (prova/questionario) -->
+                  @if (a.formulario; as f) {
+                    <section class="formulario">
+                      <div class="between">
+                        <h4>Formulario da aula</h4>
+                        @if (f.notaMaxima) { <span class="badge badge-neutral">Nota ate {{ f.notaMaxima | number:'1.0-2' }}</span> }
+                      </div>
+
+                      @if (auth.ehAluno()) {
+                        <!-- O aluno responde; depois de responder ve o proprio resultado.
+                             O GABARITO nao vem no JSON: o servidor so manda as opcoes. -->
+                        @if (f.minhaResposta; as r) {
+                          <div class="resposta-badge">
+                            ✓ Respondido em {{ (r.respondidaEm || '').slice(0, 10) }}
+                            @if (r.nota !== null && r.nota !== undefined) {
+                              <span class="badge badge-ok">Nota: {{ r.nota | number:'1.0-2' }}{{ f.notaMaxima ? ' / ' + (f.notaMaxima | number:'1.0-2') : '' }}</span>
+                            }
+                          </div>
+                        } @else if (!f.ativo) {
+                          <p class="muted small">O formulario nao esta mais aceitando respostas.</p>
+                        }
+
+                        @for (q of f.perguntas; track q.id; let qi = $index) {
+                          <div class="questao">
+                            <p class="enunciado"><strong>{{ qi + 1 }}.</strong> {{ q.enunciado }}</p>
+                            @switch (q.tipo) {
+                              @case ('Radio') {
+                                <div class="opcoes">
+                                  @for (o of q.opcoes; track o.id) {
+                                    <label class="check">
+                                      <input type="radio" [name]="'r-' + a.id + '-' + q.id"
+                                             [attr.data-pergunta]="q.id"
+                                             [checked]="opcaoEscolhida(a.id, q.id) === o.id"
+                                             [disabled]="(!f.ativo && !f.minhaResposta) || enviandoResposta()"
+                                             (change)="marcarResposta(a.id, q.id, o.id)" />
+                                      <span>{{ o.texto }}</span>
+                                    </label>
+                                  }
+                                </div>
+                              }
+                              @case ('Numerico') {
+                                <input class="input" type="number" step="any" data-tipo="numerico"
+                                       [value]="textoResposta(a.id, q.id)"
+                                       [disabled]="(!f.ativo && !f.minhaResposta) || enviandoResposta()"
+                                       (input)="escreverResposta(a.id, q.id, $any($event.target).value)"
+                                       placeholder="Digite o numero" [attr.aria-label]="q.enunciado" />
+                              }
+                              @default {
+                                <textarea class="textarea" data-tipo="texto" [rows]="q.tipo === 'Textarea' ? 3 : 1"
+                                          [value]="textoResposta(a.id, q.id)"
+                                          [disabled]="(!f.ativo && !f.minhaResposta) || enviandoResposta()"
+                                          (input)="escreverResposta(a.id, q.id, $any($event.target).value)"
+                                          placeholder="Sua resposta" [attr.aria-label]="q.enunciado"></textarea>
+                              }
+                            }
+                          </div>
+                        }
+
+                        @if (f.ativo) {
+                          <button class="btn btn-primary btn-sm" type="button" (click)="enviarResposta(a)"
+                                  [disabled]="enviandoResposta()">
+                            {{ enviandoResposta() ? 'Enviando...' : f.minhaResposta ? 'Atualizar respostas' : 'Enviar respostas' }}
+                          </button>
+                          @if (f.minhaResposta) {
+                            <span class="hint">Reenviar sobrescreve suas respostas; a nota ja lancada e mantida.</span>
+                          }
+                        }
+                      } @else {
+                        <!-- Professor/ADMIN: gabarito e correcao. -->
+                        @for (q of f.perguntas; track q.id; let qi = $index) {
+                          <div class="questao">
+                            <p class="enunciado"><strong>{{ qi + 1 }}.</strong> {{ q.enunciado }}
+                              <span class="badge badge-neutral">{{ rotuloTipoPergunta(q.tipo) }}</span>
+                            </p>
+                            @if (q.tipo === 'Radio') {
+                              <ul class="opcoes-gabarito">
+                                @for (o of q.opcoes; track o.id) {
+                                  <li [class.correta]="o.correta">{{ o.texto }} @if (o.correta) { <span class="badge badge-ok">correta</span> }</li>
+                                }
+                              </ul>
+                            } @else if (q.tipo === 'Numerico' && q.respostaEsperada) {
+                              <p class="small muted">Resposta esperada: <strong>{{ q.respostaEsperada }}</strong></p>
+                            }
+                          </div>
+                        }
+
+                        @if (painelFormulario()?.aulaId === a.id) {
+                          <div class="painel-notas">
+                            <p class="small muted">
+                              {{ painelFormulario()!.respostas.length }} resposta(s) ·
+                              {{ painelFormulario()!.pendentes.length }} aluno(s) sem responder.
+                            </p>
+                            @if (painelFormulario()!.respostas.length === 0) {
+                              <p class="muted small">Nenhum aluno respondeu ainda.</p>
+                            }
+                            @for (r of painelFormulario()!.respostas; track r.alunoId) {
+                              <div class="linha-nota">
+                                <div class="grow">
+                                  <strong class="small">{{ r.alunoNome }}</strong>
+                                  @if (r.totalCorrigiveis > 0) {
+                                    <span class="muted small" style="display:block">
+                                      {{ r.acertos }}/{{ r.totalCorrigiveis }} na correcao automatica
+                                    </span>
+                                  }
+                                  <div class="respostas-aluno">
+                                    @for (item of r.itens; track item.perguntaId) {
+                                      <span class="item-resposta"
+                                            [class.certo]="item.respondidaCorretamente === true"
+                                            [class.errado]="item.respondidaCorretamente === false">
+                                        {{ textoDoItem(item, a) }}
+                                      </span>
+                                    }
+                                  </div>
+                                </div>
+                                <div class="campo-nota">
+                                  <!-- type=text + inputmode: aceita "8,5" (a virgula e o
+                                       separador brasileiro; number rejeitaria o texto). -->
+                                  <input class="input" type="text" inputmode="decimal" data-nota
+                                         [value]="r.nota ?? ''"
+                                         (change)="lancarNota(a, r.alunoId, $any($event.target).value)"
+                                         [attr.placeholder]="f.notaMaxima ? 'Nota /' + f.notaMaxima : 'Nota'"
+                                         aria-label="Nota do aluno" />
+                                </div>
+                              </div>
+                            }
+                          </div>
+                        }
+                      }
+                    </section>
                   }
 
                   <section class="comentarios">
@@ -495,6 +626,88 @@ import { StorageFilesService } from '../../core/storage-files.service';
             }
           </div>
 
+          <!-- FORMULARIO DA AULA: prova/questionario montado junto com a aula.
+               As perguntas sao geradas dinamicamente (texto, textarea, numero
+               ou multipla escolha) e a nota e lancada depois, na propria aula. -->
+          <div class="field">
+            <label for="tem-formulario">Formulario da aula</label>
+            <select id="tem-formulario" class="select" [ngModel]="temFormulario()"
+                    (ngModelChange)="definirFormulario($event)" [ngModelOptions]="{ standalone: true }">
+              <option [ngValue]="false">Sem formulario (aula normal)</option>
+              <option [ngValue]="true">Com formulario (prova ou questionario)</option>
+            </select>
+            @if (temFormulario()) {
+              <div class="row" style="margin-top:.5rem">
+                <label class="check grow">Contar como prova
+                  <span class="hint" style="margin:0">(o professor lanca a nota depois)</span>
+                </label>
+                <div class="field" style="margin:0; max-width:150px">
+                  <label for="nota-maxima">Nota maxima</label>
+                  <input id="nota-maxima" class="input" type="number" min="0" max="9999" step="0.5"
+                         [ngModel]="notaMaxima()" (ngModelChange)="notaMaxima.set($event === '' ? null : +$event)"
+                         [ngModelOptions]="{ standalone: true }" placeholder="Ex.: 10" />
+                </div>
+              </div>
+
+              <div class="lista-perguntas">
+                @for (q of perguntas(); track $index; let qi = $index) {
+                  <div class="pergunta-editor">
+                    <div class="between">
+                      <strong class="small">Questao {{ qi + 1 }}</strong>
+                      <button class="btn btn-ghost btn-sm" type="button" (click)="removerPergunta(qi)" aria-label="Remover questao">✕</button>
+                    </div>
+
+                    <input class="input" [ngModel]="q.enunciado" (ngModelChange)="alterarEnunciado(qi, $event)"
+                           [ngModelOptions]="{ standalone: true }" placeholder="Ex.: Quantos R tem na palavra rua?"
+                           [attr.aria-label]="'Enunciado da questao ' + (qi + 1)" />
+
+                    <div class="row">
+                      <select class="select" style="max-width:170px" [ngModel]="q.tipo"
+                              (ngModelChange)="alterarTipo(qi, $event)" [ngModelOptions]="{ standalone: true }"
+                              [attr.aria-label]="'Tipo da questao ' + (qi + 1)">
+                        <option value="Texto">Texto (uma linha)</option>
+                        <option value="Textarea">Texto longo</option>
+                        <option value="Numerico">Numero</option>
+                        <option value="Radio">Multipla escolha</option>
+                      </select>
+
+                      @if (q.tipo === 'Numerico') {
+                        <input class="input grow" [ngModel]="q.respostaEsperada"
+                               (ngModelChange)="alterarCorretaNumerica(qi, $event)"
+                               [ngModelOptions]="{ standalone: true }"
+                               placeholder="Resposta certa (opcional)" aria-label="Resposta esperada" />
+                      }
+                    </div>
+
+                    @if (q.tipo === 'Radio') {
+                      <div class="opcoes-editor">
+                        @for (o of q.opcoes; track $index; let oi = $index) {
+                          <div class="row">
+                            <!-- O radio marca a UNICA opcao correta da questao (gabarito). -->
+                            <input type="radio" [name]="'correta-' + qi" [checked]="o.correta"
+                                   (change)="marcarCorreta(qi, oi)"
+                                   [attr.aria-label]="'Opcao ' + (oi + 1) + ' correta'" />
+                            <input class="input grow" [ngModel]="o.texto" (ngModelChange)="alterarOpcao(qi, oi, $event)"
+                                   [ngModelOptions]="{ standalone: true }" [attr.placeholder]="'Opcao ' + (oi + 1)"
+                                   [attr.aria-label]="'Texto da opcao ' + (oi + 1)" />
+                            <button class="btn btn-ghost btn-sm" type="button" (click)="removerOpcao(qi, oi)"
+                                    [disabled]="q.opcoes.length <= 2" aria-label="Remover opcao">✕</button>
+                          </div>
+                        }
+                        @if (q.opcoes.length < 10) {
+                          <button class="btn btn-ghost btn-sm" type="button" (click)="adicionarOpcao(qi)">+ Opcao</button>
+                        }
+                        <span class="hint">Marque no circulo qual opcao e a correta.</span>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+
+              <button class="btn btn-ghost btn-sm" type="button" (click)="adicionarPergunta()">+ Adicionar questao</button>
+            }
+          </div>
+
           <button class="btn btn-primary btn-block" type="submit" [disabled]="salvando()">
             {{ salvando() ? 'Salvando...' : editandoId() ? 'Salvar alteracoes' : 'Publicar aula' }}
           </button>
@@ -600,6 +813,30 @@ import { StorageFilesService } from '../../core/storage-files.service';
     .lista-materiais { list-style: none; margin: .6rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .3rem; }
     .lista-materiais li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .4rem .6rem; background: var(--canvas); border-radius: var(--r-sm); font-size: .86rem; }
 
+    /* Formulario da aula (prova/questionario). */
+    .formulario { border: 1px solid var(--brand-line); background: var(--brand-soft); border-radius: var(--r-md); padding: .9rem; display: flex; flex-direction: column; gap: .6rem; }
+    .formulario h4 { font-size: .95rem; margin: 0; }
+    .resposta-badge { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; color: #15803d; font-weight: 700; font-size: .85rem; }
+    .questao { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: .7rem .8rem; display: flex; flex-direction: column; gap: .45rem; }
+    .questao .enunciado { margin: 0; display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+    .opcoes { display: flex; flex-direction: column; gap: .3rem; }
+    .opcoes-gabarito { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .2rem; font-size: .86rem; }
+    .opcoes-gabarito li { display: flex; align-items: center; gap: .4rem; }
+    .opcoes-gabarito li.correta { font-weight: 700; }
+    .painel-notas { display: flex; flex-direction: column; gap: .5rem; border-top: 1px dashed var(--line); padding-top: .6rem; }
+    .linha-nota { display: flex; align-items: flex-start; gap: .6rem; padding: .5rem .6rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); }
+    .campo-nota { width: 92px; flex: 0 0 auto; }
+    .respostas-aluno { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .25rem; }
+    .item-resposta { font-size: .74rem; padding: .12rem .4rem; border-radius: var(--r-sm); background: var(--canvas); border: 1px solid var(--line); }
+    .item-resposta.certo { border-color: #86efac; background: #f0fdf4; }
+    .item-resposta.errado { border-color: #fca5a5; background: #fef2f2; }
+
+    /* Editor do formulario (drawer). */
+    .lista-perguntas { display: flex; flex-direction: column; gap: .6rem; margin: .6rem 0; }
+    .pergunta-editor { display: flex; flex-direction: column; gap: .45rem; padding: .6rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--canvas); }
+    .opcoes-editor { display: flex; flex-direction: column; gap: .3rem; }
+    .opcoes-editor .input { min-width: 0; }
+
     @media (max-width: 640px) {
       .pdf { height: 360px; }
       .material { flex-wrap: wrap; }
@@ -701,6 +938,25 @@ export class AulasComponent {
   readonly materiais = signal<Material[]>([]);
   readonly enviando = signal(false);
   readonly erroMaterial = signal<string | null>(null);
+
+  // ---------------- Formulario da aula (prova/questionario) ----------------
+
+  /** "Contar como prova" no cadastro: true = a aula leva formulario. */
+  readonly temFormulario = signal(false);
+  readonly notaMaxima = signal<number | null>(null);
+  readonly perguntas = signal<PerguntaFormularioPayload[]>([]);
+
+  /** Painel de correcao (gabarito + respostas) carregado por aula aberta. */
+  readonly painelFormulario = signal<FormularioAulaPainel | null>(null);
+  readonly enviandoResposta = signal(false);
+
+  /**
+   * Rascunho das respostas do ALUNO por aula: valores DIGITADOS (texto e
+   * numero) e a opcao marcada em cada questao radio. Um `Map` reativo (signal)
+   * mantem os inputs preenchidos entre ciclos; sobe para o servidor no
+   * "Enviar respostas".
+   */
+  private readonly rascunhos = signal<Map<Guid, Map<Guid, { texto?: string; opcaoId?: Guid | null }>>>(new Map());
 
   readonly form = this.fb.nonNullable.group({
     classeId: [null as Guid | null, [Validators.required]],
@@ -810,8 +1066,264 @@ export class AulasComponent {
       next: (detalhe) => {
         this.aulaAberta.set(detalhe);
         this.aulas.update((l) => l.map((x) => (x.id === detalhe.id ? { ...x, ...detalhe } : x)));
+        this.prepararFormulario(detalhe);
       },
       error: () => { /* mantem o resumo ja exibido */ },
+    });
+  }
+
+  // =========================================================================
+  // FORMULARIO DA AULA (prova/questionario)
+  // =========================================================================
+
+  /** Rascunho ja preenchido com a ultima resposta do aluno (se houver). */
+  private prepararFormulario(a: Aula): void {
+    this.painelFormulario.set(null);
+    const form = a.formulario;
+    if (!form) return;
+
+    if (this.auth.ehAluno()) {
+      const mapa = new Map<Guid, { texto?: string; opcaoId?: Guid | null }>();
+      for (const item of form.minhaResposta?.itens ?? []) {
+        mapa.set(item.perguntaId, {
+          texto: item.opcaoId
+            ? undefined
+            : item.valorNumero !== null && item.valorNumero !== undefined
+              ? String(item.valorNumero)
+              : item.valorTexto ?? '',
+          opcaoId: item.opcaoId ?? null,
+        });
+      }
+      this.rascunhos.update((m) => new Map(m).set(a.id, mapa));
+      return;
+    }
+
+    // Professor/ADMIN: gabarito e respostas da turma vem de um GET a parte.
+    this.api.obterPainelFormulario(a.id).subscribe({
+      next: (p) => { if (this.aulaAberta()?.id === a.id) this.painelFormulario.set(p); },
+      error: () => { /* sem painel, o gabarito do detalhe ja aparece */ },
+    });
+  }
+
+  /** "Contar como prova": liga/desliga o formulario e ja cria uma questao vazia. */
+  definirFormulario(ativo: boolean): void {
+    this.temFormulario.set(ativo);
+    if (ativo && this.perguntas().length === 0) this.adicionarPergunta();
+  }
+
+  private novaPergunta(): PerguntaFormularioPayload {
+    return { enunciado: '', tipo: 'Texto', respostaEsperada: null, opcoes: [] };
+  }
+
+  adicionarPergunta(): void {
+    this.perguntas.update((l) => [...l, this.novaPergunta()]);
+  }
+
+  removerPergunta(i: number): void {
+    this.perguntas.update((l) => l.filter((_, idx) => idx !== i));
+  }
+
+  private alterarPergunta(i: number, mudanca: Partial<PerguntaFormularioPayload>): void {
+    this.perguntas.update((l) => l.map((p, idx) => (idx === i ? { ...p, ...mudanca } : p)));
+  }
+
+  alterarEnunciado(i: number, enunciado: string): void {
+    this.alterarPergunta(i, { enunciado });
+  }
+
+  alterarCorretaNumerica(i: number, valor: string): void {
+    this.alterarPergunta(i, { respostaEsperada: valor });
+  }
+
+  /**
+   * Troca o tipo da questao. Ao escolher Radio numa questao sem opcoes, nascem
+   * quatro (o exemplo classico "1, 2, 3, 4"); os outros tipos descartam as
+   * opcoes e o gabarito numerico, que nao fazem sentido fora do seu tipo.
+   */
+  alterarTipo(i: number, tipo: TipoPergunta): void {
+    const opcoes = tipo === 'Radio'
+      ? (this.perguntas()[i].opcoes.length >= 2
+          ? this.perguntas()[i].opcoes
+          : [{ texto: '', correta: true }, { texto: '', correta: false }, { texto: '', correta: false }, { texto: '', correta: false }])
+      : [];
+    this.alterarPergunta(i, {
+      tipo,
+      opcoes,
+      respostaEsperada: tipo === 'Numerico' ? this.perguntas()[i].respostaEsperada : null,
+    });
+  }
+
+  adicionarOpcao(i: number): void {
+    const q = this.perguntas()[i];
+    if (q.opcoes.length >= 10) return;
+    // A primeira opcao marcada sem nenhuma correta vira a correta.
+    const opcoes = [...q.opcoes, { texto: '', correta: !q.opcoes.some((o) => o.correta) }];
+    this.alterarPergunta(i, { opcoes });
+  }
+
+  removerOpcao(i: number, oi: number): void {
+    const q = this.perguntas()[i];
+    if (q.opcoes.length <= 2) return;
+    const opcoes = q.opcoes.filter((_, idx) => idx !== oi);
+    // Se saiu a correta, a primeira assume o gabarito (sempre UMA correta).
+    if (!opcoes.some((o) => o.correta)) opcoes[0] = { ...opcoes[0], correta: true };
+    this.alterarPergunta(i, { opcoes });
+  }
+
+  alterarOpcao(i: number, oi: number, texto: string): void {
+    const opcoes = this.perguntas()[i].opcoes.map((o, idx) => (idx === oi ? { ...o, texto } : o));
+    this.alterarPergunta(i, { opcoes });
+  }
+
+  /** Marca a opcao CORRETA (radio): so uma por questao. */
+  marcarCorreta(i: number, oi: number): void {
+    const opcoes = this.perguntas()[i].opcoes.map((o, idx) => ({ ...o, correta: idx === oi }));
+    this.alterarPergunta(i, { opcoes });
+  }
+
+  /**
+   * Valida e monta o bloco do formulario para o corpo da aula. Devolve
+   * `payload: null` quando a aula nao tem formulario, e a mensagem de erro
+   * quando falta alguma coisa -- o servidor valida de novo, mas avisar antes
+   * evita perder o que foi digitado.
+   */
+  private montarFormulario(): { payload?: { notaMaxima: number | null; perguntas: PerguntaFormularioPayload[] } | null; erro?: string } {
+    if (!this.temFormulario()) return { payload: null };
+
+    const perguntas = this.perguntas();
+    if (perguntas.length === 0) return { erro: 'Adicione ao menos uma questao ao formulario.' };
+
+    for (let i = 0; i < perguntas.length; i++) {
+      const q = perguntas[i];
+      if (!q.enunciado.trim()) return { erro: `Questao ${i + 1}: informe o enunciado.` };
+      if (q.tipo === 'Radio') {
+        const opcoes = q.opcoes.map((o) => ({ ...o, texto: o.texto.trim() })).filter((o) => o.texto);
+        if (opcoes.length < 2) return { erro: `Questao ${i + 1}: a multipla escolha precisa de ao menos 2 opcoes.` };
+        if (opcoes.filter((o) => o.correta).length !== 1) return { erro: `Questao ${i + 1}: marque uma opcao correta.` };
+        q.opcoes = opcoes;
+      }
+    }
+
+    return {
+      payload: {
+        notaMaxima: this.notaMaxima(),
+        perguntas: perguntas.map((q) => ({
+          enunciado: q.enunciado.trim(),
+          tipo: q.tipo,
+          respostaEsperada: q.tipo === 'Numerico' ? (q.respostaEsperada || null) : null,
+          opcoes: q.tipo === 'Radio' ? q.opcoes : [],
+        })),
+      },
+    };
+  }
+
+  // ---------------- Respostas do ALUNO ----------------
+
+  private mapaRespostas(aulaId: Guid): Map<Guid, { texto?: string; opcaoId?: Guid | null }> {
+    return this.rascunhos().get(aulaId) ?? new Map();
+  }
+
+  opcaoEscolhida(aulaId: Guid, perguntaId: Guid): Guid | null {
+    return this.mapaRespostas(aulaId).get(perguntaId)?.opcaoId ?? null;
+  }
+
+  textoResposta(aulaId: Guid, perguntaId: Guid): string {
+    return this.mapaRespostas(aulaId).get(perguntaId)?.texto ?? '';
+  }
+
+  marcarResposta(aulaId: Guid, perguntaId: Guid, opcaoId: Guid): void {
+    this.rascunhos.update((m) => {
+      const aulas = new Map(m);
+      const resposta = new Map(aulas.get(aulaId) ?? new Map());
+      resposta.set(perguntaId, { opcaoId });
+      aulas.set(aulaId, resposta);
+      return aulas;
+    });
+  }
+
+  escreverResposta(aulaId: Guid, perguntaId: Guid, texto: string): void {
+    this.rascunhos.update((m) => {
+      const aulas = new Map(m);
+      const resposta = new Map(aulas.get(aulaId) ?? new Map());
+      resposta.set(perguntaId, { texto, opcaoId: null });
+      aulas.set(aulaId, resposta);
+      return aulas;
+    });
+  }
+
+  /** Envia as respostas da aula. Todas as questoes sao obrigatorias. */
+  enviarResposta(a: Aula): void {
+    const f = a.formulario;
+    if (!f) return;
+
+    const rascunho = this.mapaRespostas(a.id);
+    const itens = [];
+    for (let i = 0; i < f.perguntas.length; i++) {
+      const q = f.perguntas[i];
+      const r = rascunho.get(q.id);
+      if (q.tipo === 'Radio' && !r?.opcaoId) { this.erro.set(`Questao ${i + 1}: escolha uma opcao.`); return; }
+      if (q.tipo === 'Numerico' && !r?.texto?.trim()) { this.erro.set(`Questao ${i + 1}: digite o numero.`); return; }
+      if ((q.tipo === 'Texto' || q.tipo === 'Textarea') && !r?.texto?.trim()) { this.erro.set(`Questao ${i + 1}: escreva a resposta.`); return; }
+
+      itens.push({
+        perguntaId: q.id,
+        opcaoId: q.tipo === 'Radio' ? r!.opcaoId : null,
+        valorTexto: q.tipo === 'Radio' ? null : r!.texto!.trim(),
+        valorNumero: q.tipo === 'Numerico' ? Number(r!.texto!.replace(',', '.')) : null,
+      });
+    }
+
+    this.enviandoResposta.set(true);
+    this.erro.set(null);
+    this.api.responderFormulario(a.id, itens).subscribe({
+      next: (resposta) => {
+        this.enviandoResposta.set(false);
+        this.aviso.set('Respostas enviadas. Voce pode corrigir enquanto o formulario estiver aberto.');
+        this.aulaAberta.update((x) => (x && x.id === a.id
+          ? { ...x, formulario: { ...x.formulario!, minhaResposta: resposta } }
+          : x));
+        this.aulas.update((l) => l.map((x) => (x.id === a.id && x.formulario
+          ? { ...x, formulario: { ...x.formulario, minhaResposta: resposta } }
+          : x)));
+      },
+      error: (e) => { this.enviandoResposta.set(false); this.erro.set(mensagemErro(e)); },
+    });
+  }
+
+  rotuloTipoPergunta(t: TipoPergunta): string {
+    return { Texto: 'Texto', Textarea: 'Texto longo', Numerico: 'Numero', Radio: 'Multipla escolha' }[t];
+  }
+
+  /** Texto da resposta de um item, resolvendo a opcao escolhida pelo id. */
+  textoDoItem(item: RespostaItem, a: Aula): string {
+    if (item.opcaoId) {
+      for (const q of a.formulario?.perguntas ?? []) {
+        const opcao = q.opcoes.find((o) => o.id === item.opcaoId);
+        if (opcao) return opcao.texto;
+      }
+      return 'opcao removida';
+    }
+    if (item.valorNumero !== null && item.valorNumero !== undefined) return String(item.valorNumero);
+    return item.valorTexto ?? '';
+  }
+
+  /**
+   * Nota lancada pelo professor (OPCIONAL). Campo vazio = remove a nota. O
+   * valor e conferido pelo servidor contra a nota maxima da prova.
+   */
+  lancarNota(a: Aula, alunoId: Guid, valor: string): void {
+    const texto = (valor ?? '').trim();
+    const nota = texto === '' ? null : Number(texto.replace(',', '.'));
+    if (nota !== null && Number.isNaN(nota)) { this.erro.set('Nota invalida.'); return; }
+
+    this.api.lancarNotaFormulario(a.id, alunoId, nota).subscribe({
+      next: (atualizada) => {
+        this.painelFormulario.update((p) => p && p.aulaId === a.id
+          ? { ...p, respostas: p.respostas.map((r) => (r.alunoId === alunoId ? { ...r, ...atualizada } : r)) }
+          : p);
+        this.aviso.set(nota === null ? 'Nota removida.' : 'Nota lancada.');
+      },
+      error: (e) => this.erro.set(mensagemErro(e)),
     });
   }
 
@@ -896,6 +1408,9 @@ export class AulasComponent {
     this.materiais.set([]);
     this.destinatarios.set([]);
     this.modoDestino.set('turma');
+    this.temFormulario.set(false);
+    this.perguntas.set([]);
+    this.notaMaxima.set(null);
     this.erroForm.set(null);
     this.erroMaterial.set(null);
     this.drawer.set(true);
@@ -933,7 +1448,31 @@ export class AulasComponent {
 
     this.modoDestino.set(a.paraTurmaInteira ? 'turma' : 'alunos');
     this.destinatarios.set([...a.alunosDestinatarios]);
+    this.prepararFormularioDaEdicao(a.formulario ?? null);
     this.drawer.set(true);
+  }
+
+  /**
+   * Leva o formulario da aula para o editor. `null` = aula sem formulario.
+   * O gabarito so chega ao gestor, entao editar a prova exige ser quem corrige
+   * (o botao "Editar" ja e so de gestor).
+   */
+  private prepararFormularioDaEdicao(f: FormularioAula | null): void {
+    if (!f) {
+      this.temFormulario.set(false);
+      this.perguntas.set([]);
+      this.notaMaxima.set(null);
+      return;
+    }
+
+    this.temFormulario.set(true);
+    this.notaMaxima.set(f.notaMaxima ?? null);
+    this.perguntas.set(f.perguntas.map((p) => ({
+      enunciado: p.enunciado,
+      tipo: p.tipo,
+      respostaEsperada: p.respostaEsperada ?? null,
+      opcoes: p.opcoes.map((o) => ({ texto: o.texto, correta: o.correta })),
+    })));
   }
   fecharFormulario(): void { this.drawer.set(false); this.editandoId.set(null); }
 
@@ -1044,6 +1583,9 @@ export class AulasComponent {
       return;
     }
 
+    const formulario = this.montarFormulario();
+    if (formulario.erro) { this.erroForm.set(formulario.erro); return; }
+
     this.salvando.set(true);
     this.erroForm.set(null);
 
@@ -1060,6 +1602,7 @@ export class AulasComponent {
       professorIds: this.professoresAula(),
       alunosDestinatarios: this.modoDestino() === 'alunos' ? this.destinatarios() : [],
       materiais: this.materiais(),
+      formulario: formulario.payload ?? null,
     };
 
     const id = this.editandoId();

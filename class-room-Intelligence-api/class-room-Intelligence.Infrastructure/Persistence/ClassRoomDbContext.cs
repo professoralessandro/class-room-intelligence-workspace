@@ -35,6 +35,13 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
         public DbSet<AulaProgresso> AulaProgressos => Set<AulaProgresso>();
         public DbSet<AlunoComentario> AlunoComentarios => Set<AlunoComentario>();
 
+        /// <summary>Formulario (prova/questionario) da aula e as respostas/notas.</summary>
+        public DbSet<AulaFormulario> AulaFormularios => Set<AulaFormulario>();
+        public DbSet<PerguntaAulaFormulario> AulaFormularioPerguntas => Set<PerguntaAulaFormulario>();
+        public DbSet<OpcaoAulaFormulario> AulaFormularioOpcoes => Set<OpcaoAulaFormulario>();
+        public DbSet<RespostaAulaFormulario> AulaFormularioRespostas => Set<RespostaAulaFormulario>();
+        public DbSet<RespostaAulaFormularioItem> AulaFormularioRespostasItens => Set<RespostaAulaFormularioItem>();
+
         /// <summary>Idempotencia do lembrete de e-mail (CRI-007).</summary>
         public DbSet<LembreteAulaEnviado> LembretesAulaEnviados => Set<LembreteAulaEnviado>();
 
@@ -237,6 +244,69 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
                     .WithMany()
                     .HasForeignKey(x => x.AutorId)
                     .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // -------------------------------------------------------------
+            // FORMULARIO DA AULA (prova/questionario) + NOTA OPCIONAL
+            // -------------------------------------------------------------
+            modelBuilder.Entity<AulaFormulario>(e =>
+            {
+                // Um formulario por aula: a aula e prova OU questionario, nao os dois.
+                e.HasIndex(x => x.AulaId).IsUnique();
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                e.Property(x => x.NotaMaxima).HasPrecision(6, 2);
+                e.HasOne(x => x.Aula)
+                    .WithOne(x => x.Formulario)
+                    .HasForeignKey<AulaFormulario>(x => x.AulaId)
+                    .OnDelete(DeleteBehavior.Cascade);   // o formulario morre com a aula
+            });
+
+            modelBuilder.Entity<PerguntaAulaFormulario>(e =>
+            {
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                e.HasOne(x => x.Formulario)
+                    .WithMany(x => x.Perguntas)
+                    .HasForeignKey(x => x.FormularioId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<OpcaoAulaFormulario>(e =>
+            {
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                e.HasOne(x => x.Pergunta)
+                    .WithMany(x => x.Opcoes)
+                    .HasForeignKey(x => x.PerguntaId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<RespostaAulaFormulario>(e =>
+            {
+                // Uma resposta por (formulario, aluno): reenviar sobrescreve.
+                e.HasIndex(x => new { x.FormularioId, x.AlunoId }).IsUnique();
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                e.Property(x => x.Nota).HasPrecision(6, 2);
+                e.HasOne(x => x.Formulario)
+                    .WithMany()
+                    .HasForeignKey(x => x.FormularioId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                e.HasOne<Usuario>()
+                    .WithMany()
+                    .HasForeignKey(x => x.AlunoId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<RespostaAulaFormularioItem>(e =>
+            {
+                // Uma resposta por (resposta, pergunta).
+                e.HasIndex(x => new { x.RespostaId, x.PerguntaId }).IsUnique();
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                e.Property(x => x.ValorNumero).HasPrecision(18, 4);
+                // A opcao escolhida NAO pode ser apagada enquanto a resposta a
+                // referenciar: Restrict, e o servico trata removidas como nula.
+                e.HasOne(x => x.Resposta)
+                    .WithMany(x => x.Itens)
+                    .HasForeignKey(x => x.RespostaId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             // -------------------------------------------------------------

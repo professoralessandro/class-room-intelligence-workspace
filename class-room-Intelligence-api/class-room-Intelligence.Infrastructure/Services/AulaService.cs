@@ -50,6 +50,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             var aulas = await Projetar(q.OrderByDescending(a => a.DataAula)).ToListAsync(ct);
             await PreencherVideosAsync(aulas, ct);
             await PreencherProfessoresAsync(aulas, ct);
+            await PreencherFormularioAsync(aulas, escopo, ct);
             await PreencherProgressoDoSolicitanteAsync(aulas, escopo, ct);
             return aulas;
         }
@@ -187,6 +188,32 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         }
 
         /// <summary>
+        /// Anexa o formulario (prova/questionario) de cada aula. O GABARITO so
+        /// vai para quem corrige (professor/ADMIN) e a resposta so para o ALUNO
+        /// que pediu -- <see cref="FormularioAulaService.ProjetarAsync"/> decide
+        /// o que sai, para o filtro nunca depender do template.
+        /// </summary>
+        private async Task PreencherFormularioAsync(
+            IReadOnlyList<AulaDto> aulas, EscopoUsuario escopo, CancellationToken ct)
+        {
+            if (aulas.Count == 0) return;
+
+            var podeCorrigir = escopo.EhAdmin || escopo.EhProfessor;
+            var formularioService = new FormularioAulaService(_db);
+
+            foreach (var aula in aulas)
+            {
+                var formulario = await FormularioAulaService.ProjetarAsync(_db, aula.Id, podeCorrigir, ct);
+                if (formulario is null) continue;
+
+                if (!podeCorrigir)
+                    formulario.MinhaResposta = await formularioService.ObterMinhaRespostaAsync(aula.Id, escopo, ct);
+
+                aula.Formulario = formulario;
+            }
+        }
+
+        /// <summary>
         /// Preenche, em cada aula, o progresso do ALUNO que fez a requisicao.
         ///
         /// Sem isto a LISTAGEM nao sabia se o aluno ja concluiu: a tela mostrava
@@ -226,6 +253,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
             await PreencherVideosAsync(new[] { dto }, ct);
             await PreencherProfessoresAsync(new[] { dto }, ct);
+            await PreencherFormularioAsync(new[] { dto }, escopo, ct);
 
             // Secao 4.2 do FEATURE: o DETALHE traz os comentarios visiveis. A
             // regra de visibilidade e a mesma do endpoint de comentarios (RN04),
@@ -289,6 +317,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 EstreiaImediata = estreiaImediata,
                 DataEstreia = dataEstreia,
                 Professores = professoresDaAula.Select(p => new AulaProfessor { ProfessorId = p }).ToList(),
+                Formulario = FormularioAulaService.Construir(dto.Formulario),
                 Materiais = dto.Materiais.Select((m, i) => new AulaMaterial
                 {
                     Tipo = m.Tipo,
@@ -364,11 +393,47 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             }).ToList();
             _db.AulaMateriais.AddRange(novosMateriais);
 
+            await SubstituirFormularioAsync(aula.Id, dto.Formulario, ct);
+
             // Destinatarios: edicao NAO reescreve quem ja recebeu (mesma logica do
             // contrato assinado do balcao). So sao recalculados na criacao.
 
             await _db.SaveChangesAsync(ct);
             return await ObterAsync(id, escopo, ct);
+        }
+
+        /// <summary>
+        /// Substitui o formulario da aula na EDICAO. Mesmo caminho seguro dos
+        /// materiais: o Remove vai no DbSet, nunca na colecao de navegacao
+        /// (limpar a colecao faz o EF descartar o DELETE -- ver AtualizarAsync).
+        ///
+        /// Formulario nulo/zerado REMOVE o formulario: as perguntas e opcoes caem
+        /// por cascade, e as RESPOSTAS junto. Por isso a remocao e explicita aqui
+        /// -- apagar uma prova com respostas e uma decisao do usuario, nunca um
+        /// efeito colateral de um PUT incompleto (o cliente sempre manda o bloco).
+        /// </summary>
+        private async Task SubstituirFormularioAsync(
+            Guid aulaId, FormularioAulaRequestDto? dto, CancellationToken ct)
+        {
+            var atual = await _db.AulaFormularios
+                .Include(f => f.Perguntas)
+                .FirstOrDefaultAsync(f => f.AulaId == aulaId, ct);
+
+            var novo = FormularioAulaService.Construir(dto);
+
+            if (atual is not null)
+            {
+                _db.AulaFormularios.Remove(atual);
+                // Flush imediato: as RESPOSTAS antigas apontam para perguntas que
+                // vao morrer -- a ordem de exclusao precisa ser respeitada antes
+                // do INSERT do formulario novo.
+                await _db.SaveChangesAsync(ct);
+            }
+
+            if (novo is null) return;
+
+            novo.AulaId = aulaId;
+            _db.AulaFormularios.Add(novo);
         }
 
         public async Task DesativarAsync(Guid id, EscopoUsuario escopo, CancellationToken ct = default)

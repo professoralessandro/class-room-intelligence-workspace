@@ -5,6 +5,8 @@ import {
   AlunoDetalhe,
   AlunoResumo,
   Dashboard,
+  FormularioAulaPainel,
+  FormularioAulaPayload,
   Guid,
   Aula,
   Classe,
@@ -17,6 +19,9 @@ import {
   Perfil,
   Projeto,
   ProjetoPayload,
+  RespostaFormulario,
+  RespostaFormularioPainel,
+  RespostaItemPayload,
   UsuarioCriado,
   UsuarioPayload,
   Visibilidade,
@@ -38,6 +43,8 @@ export interface AulaPayload {
   professorIds?: Guid[];
   alunosDestinatarios: Guid[];
   materiais: Material[];
+  /** Formulario (prova/questionario) da aula; null/ausente = sem formulario. */
+  formulario?: FormularioAulaPayload | null;
 }
 
 /** Cliente HTTP do dominio. Um metodo por endpoint do backend. */
@@ -137,6 +144,22 @@ export class ApiService {
   }
   avaliarAula(aulaId: Guid, nota: number) {
     return this.http.put<ProgressoAula>(`${base}/aulas/${aulaId}/avaliar`, { nota });
+  }
+
+  // ---------------- Formulario da aula (prova/questionario) ----------------
+  obterMinhaResposta(aulaId: Guid) {
+    return this.http.get<RespostaFormulario | null>(`${base}/aulas/${aulaId}/formulario/resposta`);
+  }
+  responderFormulario(aulaId: Guid, itens: RespostaItemPayload[]) {
+    return this.http.post<RespostaFormulario>(`${base}/aulas/${aulaId}/formulario/resposta`, { itens });
+  }
+  /** Gestor: gabarito, respostas de todos e quem falta responder. */
+  obterPainelFormulario(aulaId: Guid) {
+    return this.http.get<FormularioAulaPainel>(`${base}/aulas/${aulaId}/formulario`);
+  }
+  /** Nota do aluno; null remove a nota (lancamento opcional). */
+  lancarNotaFormulario(aulaId: Guid, alunoId: Guid, nota: number | null) {
+    return this.http.put<RespostaFormularioPainel>(`${base}/aulas/${aulaId}/formulario/notas/${alunoId}`, { nota });
   }
 
   // ---------------- Alunos ----------------

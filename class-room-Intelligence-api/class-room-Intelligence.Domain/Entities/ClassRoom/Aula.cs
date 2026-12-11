@@ -88,6 +88,13 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         /// aula nao tem autores explicitos e vale a equipe do curso.
         /// </summary>
         public ICollection<AulaProfessor> Professores { get; set; } = new List<AulaProfessor>();
+
+        /// <summary>
+        /// Formulario da aula (prova/questionario), inserido junto com ela. Nulo =
+        /// aula sem formulario. A nota lancada nele e OPCIONAL e vive nas
+        /// respostas (<see cref="RespostaAulaFormulario"/>).
+        /// </summary>
+        public AulaFormulario? Formulario { get; set; }
     }
 
     /// <summary>

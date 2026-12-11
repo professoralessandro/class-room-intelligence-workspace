@@ -273,6 +273,13 @@ namespace ClassRoomIntelligence.Application.Dtos
         public List<Guid> AlunosDestinatarios { get; set; } = new();
 
         public List<MaterialRequestDto> Materiais { get; set; } = new();
+
+        /// <summary>
+        /// Formulario da aula (prova/questionario), inserido junto com a aula.
+        /// Nulo = sem formulario; na EDICAO, um formulario omitido/zerado REMOVE
+        /// o formulario da aula (as respostas e notas caem junto).
+        /// </summary>
+        public FormularioAulaRequestDto? Formulario { get; set; }
     }
 
     public sealed class AulaDto
@@ -328,6 +335,29 @@ namespace ClassRoomIntelligence.Application.Dtos
         /// </summary>
         public double MediaNotas { get; set; }
         public int QuantidadeAvaliacoes { get; set; }
+
+        /// <summary>
+        /// Formulario (prova/questionario) da aula. Preenchido na listagem e no
+        /// detalhe; o GABARITO e a lista completa de respostas ficam no detalhe
+        /// (<see cref="AulaFormularioDetalheDto"/>) e so para quem corrige.
+        /// </summary>
+        public FormularioAulaDto? Formulario { get; set; }
+    }
+
+    /// <summary>
+    /// Detalhe da aula com o que so o GESTOR ve sobre o formulario: as respostas
+    /// de cada aluno e as notas. O gabarito ja vem nas perguntas de
+    /// <see cref="FormularioAulaDto"/> quando o escopo pode corrigir.
+    /// </summary>
+    public sealed class AulaFormularioDetalheDto
+    {
+        public Guid AulaId { get; set; }
+        public string AulaTitulo { get; set; } = string.Empty;
+        public FormularioAulaDto? Formulario { get; set; }
+        /// <summary>Respostas de todos os alunos destinatarios que responderam.</summary>
+        public List<RespostaFormularioPainelDto> Respostas { get; set; } = new();
+        /// <summary>Alunos destinatarios que ainda nao responderam.</summary>
+        public List<AlunoResumoDto> Pendentes { get; set; } = new();
     }
 
     /// <summary>
@@ -350,6 +380,144 @@ namespace ClassRoomIntelligence.Application.Dtos
     {
         [Range(1, 5, ErrorMessage = "A nota deve ser de 1 a 5 estrelas.")]
         public int Nota { get; set; }
+    }
+
+    // =========================================================================
+    // FORMULARIO DA AULA (prova/questionario) + NOTA OPCIONAL
+    // =========================================================================
+    /// <summary>Pergunta como o professor a cadastra (junto com a aula).</summary>
+    public sealed class PerguntaFormularioRequestDto
+    {
+        [Required, MaxLength(500)]
+        public string Enunciado { get; set; } = string.Empty;
+
+        /// <summary>Texto | Textarea | Numerico | Radio (JSON aceita nome ou numero).</summary>
+        public TipoPergunta Tipo { get; set; }
+
+        /// <summary>Gabarito do tipo Numerico (opcional; sem ele, correcao manual).</summary>
+        [MaxLength(100)]
+        public string? RespostaEsperada { get; set; }
+
+        /// <summary>Opcoes do Radio, em ordem. A que tiver <c>Correta = true</c> vale nota.</summary>
+        public List<OpcaoFormularioRequestDto> Opcoes { get; set; } = new();
+    }
+
+    public sealed class OpcaoFormularioRequestDto
+    {
+        [Required, MaxLength(500)]
+        public string Texto { get; set; } = string.Empty;
+
+        public bool Correta { get; set; }
+    }
+
+    /// <summary>
+    /// Formulario da aula, inserido no MESMO corpo do criar/editar aula. Nulo =
+    /// a aula nao tem (ou deixa de ter) formulario.
+    /// </summary>
+    public sealed class FormularioAulaRequestDto
+    {
+        /// <summary>Nota maxima que o professor pode lancar (nula = so a nota crua).</summary>
+        [Range(0, 9999, ErrorMessage = "A nota maxima deve estar entre 0 e 9999.")]
+        public decimal? NotaMaxima { get; set; }
+
+        public List<PerguntaFormularioRequestDto> Perguntas { get; set; } = new();
+    }
+
+    public sealed class OpcaoFormularioDto
+    {
+        public Guid Id { get; set; }
+        public string Texto { get; set; } = string.Empty;
+        /// <summary>So chega para quem PODE corrigir (professor/ADMIN).</summary>
+        public bool Correta { get; set; }
+    }
+
+    public sealed class PerguntaFormularioDto
+    {
+        public Guid Id { get; set; }
+        public string Enunciado { get; set; } = string.Empty;
+        public TipoPergunta Tipo { get; set; }
+        public int Ordem { get; set; }
+        /// <summary>Gabarito do Numerico; so chega para quem PODE corrigir.</summary>
+        public string? RespostaEsperada { get; set; }
+        public List<OpcaoFormularioDto> Opcoes { get; set; } = new();
+    }
+
+    /// <summary>
+    /// Formulario como o aluno o VE e RESPONDE. Nao traz gabarito (Correta /
+    /// RespostaEsperada): o aluno so recebe o proprio resultado.
+    /// </summary>
+    public sealed class FormularioAulaDto
+    {
+        public Guid Id { get; set; }
+        public decimal? NotaMaxima { get; set; }
+        public bool Ativo { get; set; }
+        public List<PerguntaFormularioDto> Perguntas { get; set; } = new();
+
+        /// <summary>Resposta do ALUNO que pediu; nulo para professor/ADMIN.</summary>
+        public RespostaFormularioDto? MinhaResposta { get; set; }
+    }
+
+    /// <summary>
+    /// Resposta do aluno ao formulario. <see cref="Nota"/> e OPCIONAL (o
+    /// professor pode lancar ou nao) e, para o aluno, so aparece DEPOIS de
+    /// lancada.
+    /// </summary>
+    public sealed class RespostaFormularioDto
+    {
+        public Guid AlunoId { get; set; }
+        public string AlunoNome { get; set; } = string.Empty;
+        public DateTime? RespondidaEm { get; set; }
+        public decimal? Nota { get; set; }
+        public DateTime? LancadaEm { get; set; }
+        public List<RespostaItemDto> Itens { get; set; } = new();
+    }
+
+    public sealed class RespostaItemDto
+    {
+        public Guid PerguntaId { get; set; }
+        public string? ValorTexto { get; set; }
+        public decimal? ValorNumero { get; set; }
+        public Guid? OpcaoId { get; set; }
+        /// <summary>
+        /// Acertou pela correcao automatica (Radio/Numerico). Nulo = correcao
+        /// manual (Texto/Textarea) ou pergunta sem gabarito. So descreve: a nota
+        /// lancada continua sendo a do professor.
+        /// </summary>
+        public bool? RespondidaCorretamente { get; set; }
+    }
+
+    /// <summary>Corpo do POST de resposta do aluno (uma entrada por pergunta).</summary>
+    public sealed class ResponderFormularioRequestDto
+    {
+        public List<RespostaItemRequestDto> Itens { get; set; } = new();
+    }
+
+    public sealed class RespostaItemRequestDto
+    {
+        public Guid PerguntaId { get; set; }
+        public string? ValorTexto { get; set; }
+        public decimal? ValorNumero { get; set; }
+        public Guid? OpcaoId { get; set; }
+    }
+
+    /// <summary>Nota lancada pelo professor para UM aluno. Nula = remove a nota.</summary>
+    public sealed class LancarNotaRequestDto
+    {
+        [Range(0, 9999, ErrorMessage = "A nota deve estar entre 0 e 9999.")]
+        public decimal? Nota { get; set; }
+    }
+
+    /// <summary>Linha da tela de correcao: aluno, resposta e nota.</summary>
+    public sealed class RespostaFormularioPainelDto
+    {
+        public Guid AlunoId { get; set; }
+        public string AlunoNome { get; set; } = string.Empty;
+        public DateTime? RespondidaEm { get; set; }
+        public decimal? Nota { get; set; }
+        public DateTime? LancadaEm { get; set; }
+        public int Acertos { get; set; }
+        public int TotalCorrigiveis { get; set; }
+        public List<RespostaItemDto> Itens { get; set; } = new();
     }
 
     public sealed class EventoCalendarioDto

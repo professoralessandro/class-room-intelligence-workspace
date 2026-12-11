@@ -139,6 +139,34 @@ namespace ClassRoomIntelligence.Api.Controllers
         public async Task<ActionResult<ProgressoAulaDto>> Avaliar(
             Guid id, [FromBody] AvaliarAulaRequestDto dto, [FromServices] IAulaProgressoService progresso, CancellationToken ct)
             => Ok(await progresso.AvaliarAsync(id, dto, Escopo, ct));
+
+        // ---- FORMULARIO DA AULA (prova/questionario) + NOTA OPCIONAL ----
+
+        /// <summary>Resposta do aluno logado ao formulario (nula se ainda nao respondeu).</summary>
+        [HttpGet("{id:guid}/formulario/resposta")]
+        public async Task<ActionResult<RespostaFormularioDto>> MinhaResposta(
+            Guid id, [FromServices] IFormularioAulaService formulario, CancellationToken ct)
+            => Ok(await formulario.ObterMinhaRespostaAsync(id, Escopo, ct));
+
+        /// <summary>Aluno envia as respostas. Reenviar sobrescreve a resposta, nunca a nota.</summary>
+        [HttpPost("{id:guid}/formulario/resposta")]
+        public async Task<ActionResult<RespostaFormularioDto>> Responder(
+            Guid id, [FromBody] ResponderFormularioRequestDto dto,
+            [FromServices] IFormularioAulaService formulario, CancellationToken ct)
+            => Ok(await formulario.ResponderAsync(id, dto, Escopo, ct));
+
+        /// <summary>Gestor: respostas de todos os alunos, gabarito e pendentes.</summary>
+        [HttpGet("{id:guid}/formulario")]
+        public async Task<ActionResult<AulaFormularioDetalheDto>> Formulario(
+            Guid id, [FromServices] IFormularioAulaService formulario, CancellationToken ct)
+            => Ok(await formulario.PainelAsync(id, Escopo, ct));
+
+        /// <summary>Gestor lanca (ou remove, com nota nula) a nota de um aluno.</summary>
+        [HttpPut("{id:guid}/formulario/notas/{alunoId:guid}")]
+        public async Task<ActionResult<RespostaFormularioPainelDto>> LancarNota(
+            Guid id, Guid alunoId, [FromBody] LancarNotaRequestDto dto,
+            [FromServices] IFormularioAulaService formulario, CancellationToken ct)
+            => Ok(await formulario.LancarNotaAsync(id, alunoId, dto, Escopo, ct));
     }
 
     [Route("api/comentarios")]

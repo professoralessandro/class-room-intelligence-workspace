@@ -70,6 +70,26 @@ namespace ClassRoomIntelligence.Application.Interfaces
         Task<ProgressoAulaDto> AvaliarAsync(Guid aulaId, AvaliarAulaRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
     }
 
+    /// <summary>
+    /// Formulario (prova/questionario) da aula. O professor cadastra junto com a
+    /// aula; o ALUNO destinatario responde; o professor LANCA A NOTA (opcional).
+    /// O gabarito nunca vai para o aluno -- so o proprio resultado.
+    /// </summary>
+    public interface IFormularioAulaService
+    {
+        /// <summary>Resposta do aluno logado (nula se ainda nao respondeu).</summary>
+        Task<RespostaFormularioDto?> ObterMinhaRespostaAsync(Guid aulaId, EscopoUsuario escopo, CancellationToken ct = default);
+
+        /// <summary>Aluno responde (reenviar sobrescreve a resposta, nunca a nota).</summary>
+        Task<RespostaFormularioDto> ResponderAsync(Guid aulaId, ResponderFormularioRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+
+        /// <summary>Gestor: formulario + respostas de todos + pendentes.</summary>
+        Task<AulaFormularioDetalheDto> PainelAsync(Guid aulaId, EscopoUsuario escopo, CancellationToken ct = default);
+
+        /// <summary>Gestor lanca (ou remove, com nota nula) a nota de UM aluno.</summary>
+        Task<RespostaFormularioPainelDto> LancarNotaAsync(Guid aulaId, Guid alunoId, LancarNotaRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+    }
+
     public interface IComentarioService
     {
         Task<IReadOnlyList<ComentarioDto>> ListarDaAulaAsync(Guid aulaId, EscopoUsuario escopo, CancellationToken ct = default);

@@ -76,6 +76,11 @@ namespace ClassRoomIntelligence.Tests
             await db.Database.ExecuteSqlRawAsync("""
                 DELETE FROM ESCOLA.WhatsAppMensagens;
                 DELETE FROM ESCOLA.AlunoComentarios;
+                DELETE FROM ESCOLA.AulaFormularioRespostasItens;
+                DELETE FROM ESCOLA.AulaFormularioRespostas;
+                DELETE FROM ESCOLA.AulaFormularioOpcoes;
+                DELETE FROM ESCOLA.AulaFormularioPerguntas;
+                DELETE FROM ESCOLA.AulaFormularios;
                 DELETE FROM ESCOLA.AulaAlunos;
                 DELETE FROM ESCOLA.AulaProfessores;
                 DELETE FROM ESCOLA.LembretesAulaEnviados;

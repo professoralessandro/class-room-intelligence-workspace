@@ -168,6 +168,97 @@ export interface Aula {
   /** Media das notas (1..5) e quantos avaliaram. */
   mediaNotas: number;
   quantidadeAvaliacoes: number;
+  /** Formulario (prova/questionario) da aula; null = aula sem formulario. */
+  formulario?: FormularioAula | null;
+}
+
+// =============================================================================
+// FORMULARIO DA AULA (prova/questionario) + NOTA OPCIONAL
+// =============================================================================
+export type TipoPergunta = 'Texto' | 'Textarea' | 'Numerico' | 'Radio';
+
+/** Pergunta como o professor a CADASTRA (junto com a aula). */
+export interface PerguntaFormularioPayload {
+  enunciado: string;
+  tipo: TipoPergunta;
+  /** Gabarito do tipo Numerico (opcional). */
+  respostaEsperada?: string | null;
+  /** Opcoes do Radio; exatamente uma com `correta = true`. */
+  opcoes: { texto: string; correta: boolean }[];
+}
+
+/** Bloco do formulario no corpo de criar/editar aula (null/ausente = sem formulario). */
+export interface FormularioAulaPayload {
+  notaMaxima?: number | null;
+  perguntas: PerguntaFormularioPayload[];
+}
+
+export interface OpcaoFormulario {
+  id: Guid;
+  texto: string;
+  /** So chega para quem pode corrigir (professor/ADMIN). */
+  correta: boolean;
+}
+
+export interface PerguntaFormulario {
+  id: Guid;
+  enunciado: string;
+  tipo: TipoPergunta;
+  ordem: number;
+  /** Gabarito do Numerico; so para quem pode corrigir. */
+  respostaEsperada?: string | null;
+  opcoes: OpcaoFormulario[];
+}
+
+export interface RespostaItem {
+  perguntaId: Guid;
+  valorTexto?: string | null;
+  valorNumero?: number | null;
+  opcaoId?: Guid | null;
+  /** null = correcao manual (Texto/Textarea) ou pergunta sem gabarito. */
+  respondidaCorretamente?: boolean | null;
+}
+
+export interface RespostaFormulario {
+  alunoId: Guid;
+  alunoNome: string;
+  respondidaEm?: string | null;
+  /** Nota lancada pelo professor (opcional). */
+  nota?: number | null;
+  lancadaEm?: string | null;
+  itens: RespostaItem[];
+}
+
+/** Formulario como o aluno o ve (sem gabarito) e responde. */
+export interface FormularioAula {
+  id: Guid;
+  notaMaxima?: number | null;
+  ativo: boolean;
+  perguntas: PerguntaFormulario[];
+  minhaResposta?: RespostaFormulario | null;
+}
+
+/** Linha da tela de correcao (so professor/ADMIN). */
+export interface RespostaFormularioPainel extends RespostaFormulario {
+  acertos: number;
+  totalCorrigiveis: number;
+}
+
+/** GET /api/aulas/{id}/formulario: gabarito, respostas e quem falta responder. */
+export interface FormularioAulaPainel {
+  aulaId: Guid;
+  aulaTitulo: string;
+  formulario?: FormularioAula | null;
+  respostas: RespostaFormularioPainel[];
+  pendentes: AlunoResumo[];
+}
+
+/** Resposta enviada pelo aluno (uma entrada por pergunta). */
+export interface RespostaItemPayload {
+  perguntaId: Guid;
+  valorTexto?: string | null;
+  valorNumero?: number | null;
+  opcaoId?: Guid | null;
 }
 
 export interface EventoCalendario {

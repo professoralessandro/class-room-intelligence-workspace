@@ -38,6 +38,7 @@ builder.Services.AddScoped<IProjetoService, ProjetoService>();
 builder.Services.AddScoped<IClasseService, ClasseService>();
 builder.Services.AddScoped<IAulaService, AulaService>();
 builder.Services.AddScoped<IAulaProgressoService, AulaProgressoService>();
+builder.Services.AddScoped<IFormularioAulaService, FormularioAulaService>();
 builder.Services.AddScoped<IComentarioService, ComentarioService>();
 builder.Services.AddScoped<IAlunoService, AlunoService>();
 builder.Services.AddScoped<IConversaService, ConversaService>();

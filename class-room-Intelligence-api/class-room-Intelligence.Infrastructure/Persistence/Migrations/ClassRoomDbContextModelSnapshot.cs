@@ -210,6 +210,36 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.ToTable("AulaComentarios", "ESCOLA");
                 });
 
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.AulaFormulario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("AulaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DataCadastro")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<decimal?>("NotaMaxima")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AulaId")
+                        .IsUnique();
+
+                    b.ToTable("AulaFormularios", "ESCOLA");
+                });
+
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.AulaMaterial", b =>
                 {
                     b.Property<Guid>("Id")
@@ -488,6 +518,76 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.ToTable("WhatsAppMensagens", "ESCOLA");
                 });
 
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.OpcaoAulaFormulario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Correta")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DataCadastro")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("PerguntaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PerguntaId");
+
+                    b.ToTable("AulaFormularioOpcoes", "ESCOLA");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.PerguntaAulaFormulario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DataCadastro")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("Enunciado")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("FormularioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RespostaEsperada")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FormularioId");
+
+                    b.ToTable("AulaFormularioPerguntas", "ESCOLA");
+                });
+
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.Projeto", b =>
                 {
                     b.Property<Guid>("Id")
@@ -581,6 +681,81 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("ProjetoProfessores", "ESCOLA");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.RespostaAulaFormulario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AlunoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DataCadastro")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<Guid>("FormularioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("LancadaEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("Nota")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<DateTime?>("RespondidaEm")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AlunoId");
+
+                    b.HasIndex("FormularioId", "AlunoId")
+                        .IsUnique();
+
+                    b.ToTable("AulaFormularioRespostas", "ESCOLA");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.RespostaAulaFormularioItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DataCadastro")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<Guid?>("OpcaoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PerguntaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RespostaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("ValorNumero")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("ValorTexto")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RespostaId", "PerguntaId")
+                        .IsUnique();
+
+                    b.ToTable("AulaFormularioRespostasItens", "ESCOLA");
                 });
 
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.Usuarios.LogAuditoria", b =>
@@ -772,6 +947,17 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.Navigation("Aula");
                 });
 
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.AulaFormulario", b =>
+                {
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.Aula", "Aula")
+                        .WithOne("Formulario")
+                        .HasForeignKey("ClassRoomIntelligence.Domain.Entities.ClassRoom.AulaFormulario", "AulaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Aula");
+                });
+
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.AulaMaterial", b =>
                 {
                     b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.Aula", "Aula")
@@ -860,6 +1046,28 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.Navigation("Classe");
                 });
 
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.OpcaoAulaFormulario", b =>
+                {
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.PerguntaAulaFormulario", "Pergunta")
+                        .WithMany("Opcoes")
+                        .HasForeignKey("PerguntaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Pergunta");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.PerguntaAulaFormulario", b =>
+                {
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.AulaFormulario", "Formulario")
+                        .WithMany("Perguntas")
+                        .HasForeignKey("FormularioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Formulario");
+                });
+
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.ProjetoProfessor", b =>
                 {
                     b.HasOne("ClassRoomIntelligence.Domain.Entities.Usuarios.Usuario", null)
@@ -877,15 +1085,50 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.Navigation("Projeto");
                 });
 
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.RespostaAulaFormulario", b =>
+                {
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.Usuarios.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("AlunoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.AulaFormulario", "Formulario")
+                        .WithMany()
+                        .HasForeignKey("FormularioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Formulario");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.RespostaAulaFormularioItem", b =>
+                {
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.RespostaAulaFormulario", "Resposta")
+                        .WithMany("Itens")
+                        .HasForeignKey("RespostaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Resposta");
+                });
+
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.Aula", b =>
                 {
                     b.Navigation("Comentarios");
 
                     b.Navigation("Destinatarios");
 
+                    b.Navigation("Formulario");
+
                     b.Navigation("Materiais");
 
                     b.Navigation("Professores");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.AulaFormulario", b =>
+                {
+                    b.Navigation("Perguntas");
                 });
 
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.Classe", b =>
@@ -895,6 +1138,11 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.Navigation("Matriculas");
                 });
 
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.PerguntaAulaFormulario", b =>
+                {
+                    b.Navigation("Opcoes");
+                });
+
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.Projeto", b =>
                 {
                     b.Navigation("Alunos");
@@ -902,6 +1150,11 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.Navigation("Classes");
 
                     b.Navigation("Professores");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.RespostaAulaFormulario", b =>
+                {
+                    b.Navigation("Itens");
                 });
 #pragma warning restore 612, 618
         }
