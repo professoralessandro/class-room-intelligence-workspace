@@ -5,6 +5,17 @@ import {
   AlunoDetalhe,
   AlunoResumo,
   Dashboard,
+  DossieAlunoDisponibilidade,
+  DossieCatalogo,
+  DossieConjunto,
+  DossieItem,
+  DossieRespostaPayload,
+  DossieResumo,
+  DossieSecao,
+  DossieSessao,
+  DossieSessaoPayload,
+  DossieVocal,
+  DossieVocalPayload,
   FormularioAulaPainel,
   FormularioAulaPayload,
   Guid,
@@ -189,6 +200,72 @@ export class ApiService {
   }
   atualizarUsuario(id: Guid, payload: UsuarioPayload) {
     return this.http.put<UsuarioCriado>(`${base}/usuarios/${id}`, payload);
+  }
+
+  // ---------------- Dossie vocal (CRI-012) ----------------
+  // Area do gestor (ADMIN/PROFESSOR). O ALUNO nunca acessa: o servidor -> 403.
+  /** Catalogo dinamico: secoes, parametros e conjuntos (colunas da grade). */
+  obterCatalogoDossie() {
+    return this.http.get<DossieCatalogo>(`${base}/dossies-vocais/catalogo`);
+  }
+  criarSecaoDossie(payload: { nome: string; descricao?: string | null; tipo?: string; ordem?: number | null }) {
+    return this.http.post<DossieSecao>(`${base}/dossies-vocais/catalogo/secoes`, payload);
+  }
+  atualizarSecaoDossie(id: Guid, payload: { nome: string; descricao?: string | null; tipo?: string; ordem?: number | null }) {
+    return this.http.put<DossieSecao>(`${base}/dossies-vocais/catalogo/secoes/${id}`, payload);
+  }
+  removerSecaoDossie(id: Guid) {
+    return this.http.delete<void>(`${base}/dossies-vocais/catalogo/secoes/${id}`);
+  }
+  criarItemDossie(payload: { secaoId: Guid; nome: string; descricao?: string | null; sugestoes?: string | null; ordem?: number | null }) {
+    return this.http.post<DossieItem>(`${base}/dossies-vocais/catalogo/itens`, payload);
+  }
+  atualizarItemDossie(id: Guid, payload: { secaoId: Guid; nome: string; descricao?: string | null; sugestoes?: string | null; ordem?: number | null }) {
+    return this.http.put<DossieItem>(`${base}/dossies-vocais/catalogo/itens/${id}`, payload);
+  }
+  removerItemDossie(id: Guid) {
+    return this.http.delete<void>(`${base}/dossies-vocais/catalogo/itens/${id}`);
+  }
+  criarConjuntoDossie(payload: { nome: string; ordem?: number | null }) {
+    return this.http.post<DossieConjunto>(`${base}/dossies-vocais/catalogo/conjuntos`, payload);
+  }
+  atualizarConjuntoDossie(id: Guid, payload: { nome: string; ordem?: number | null }) {
+    return this.http.put<DossieConjunto>(`${base}/dossies-vocais/catalogo/conjuntos/${id}`, payload);
+  }
+  removerConjuntoDossie(id: Guid) {
+    return this.http.delete<void>(`${base}/dossies-vocais/catalogo/conjuntos/${id}`);
+  }
+  /** Dossies visiveis ao gestor (opcionalmente filtrados por curso/aluno). */
+  listarDossies(filtro: { projetoId?: Guid; alunoId?: Guid } = {}) {
+    let p = new HttpParams();
+    if (filtro.projetoId) p = p.set('projetoId', filtro.projetoId);
+    if (filtro.alunoId) p = p.set('alunoId', filtro.alunoId);
+    return this.http.get<DossieResumo[]>(`${base}/dossies-vocais`, { params: p });
+  }
+  /** Onde o dossie esta liberado para o aluno (cursos de canto) e o que ja existe. */
+  obterDossieDoAluno(alunoId: Guid) {
+    return this.http.get<DossieAlunoDisponibilidade>(`${base}/dossies-vocais/aluno/${alunoId}`);
+  }
+  obterDossie(id: Guid) {
+    return this.http.get<DossieVocal>(`${base}/dossies-vocais/${id}`);
+  }
+  criarDossie(alunoId: Guid, projetoId: Guid) {
+    return this.http.post<DossieVocal>(`${base}/dossies-vocais`, { alunoId, projetoId });
+  }
+  atualizarDossie(id: Guid, payload: DossieVocalPayload) {
+    return this.http.put<DossieVocal>(`${base}/dossies-vocais/${id}`, payload);
+  }
+  removerDossie(id: Guid) {
+    return this.http.delete<void>(`${base}/dossies-vocais/${id}`);
+  }
+  adicionarSessaoDossie(dossieId: Guid, payload: DossieSessaoPayload) {
+    return this.http.post<DossieSessao>(`${base}/dossies-vocais/${dossieId}/sessoes`, payload);
+  }
+  atualizarSessaoDossie(dossieId: Guid, sessaoId: Guid, payload: DossieSessaoPayload) {
+    return this.http.put<DossieSessao>(`${base}/dossies-vocais/${dossieId}/sessoes/${sessaoId}`, payload);
+  }
+  removerSessaoDossie(dossieId: Guid, sessaoId: Guid) {
+    return this.http.delete<void>(`${base}/dossies-vocais/${dossieId}/sessoes/${sessaoId}`);
   }
 
   // ---------------- Perfil do proprio usuario ----------------

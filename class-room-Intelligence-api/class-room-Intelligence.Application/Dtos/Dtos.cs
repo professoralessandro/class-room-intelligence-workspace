@@ -930,3 +930,293 @@ namespace ClassRoomIntelligence.Application.Dtos
         public List<AuditoriaDto> UltimasEscritas { get; set; } = new();
     }
 }
+
+namespace ClassRoomIntelligence.Application.Dtos
+{
+    // =========================================================================
+    // DOSSIE VOCAL (CRI-012) -- formulario DINAMICO de acompanhamento vocal
+    // =========================================================================
+    // Nada aqui e um campo fixo do formulario: as SECOES, os ITENS (parametros)
+    // e os CONJUNTOS (colunas: Inicial, 30 dias...) sao CATALOGO editavel pelo
+    // gestor. O frontend monta a grade a partir do catalogo e o valor de cada
+    // celula vai em Respostas. Ver docs/user-stories/CRI-012-dossie-vocal.md.
+
+    /// <summary>Conjunto de parametros = UMA COLUNA da grade (ex.: "Inicial").</summary>
+    public sealed class DossieConjuntoDto
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; } = string.Empty;
+        public int Ordem { get; set; }
+    }
+
+    public sealed class DossieConjuntoRequestDto
+    {
+        [Required, MaxLength(80)]
+        public string Nome { get; set; } = string.Empty;
+
+        /// <summary>Nulo = vai para o fim da grade.</summary>
+        public int? Ordem { get; set; }
+    }
+
+    /// <summary>Parametro (linha) de uma secao da dossie.</summary>
+    public sealed class DossieItemDto
+    {
+        public Guid Id { get; set; }
+        public Guid SecaoId { get; set; }
+        public string Nome { get; set; } = string.Empty;
+        public string? Descricao { get; set; }
+        /// <summary>Valores sugeridos do autocomplete (vazio = texto livre).</summary>
+        public List<string> Sugestoes { get; set; } = new();
+        public int Ordem { get; set; }
+    }
+
+    public sealed class DossieItemRequestDto
+    {
+        [Required]
+        public Guid SecaoId { get; set; }
+
+        [Required, MaxLength(200)]
+        public string Nome { get; set; } = string.Empty;
+
+        [MaxLength(1000)]
+        public string? Descricao { get; set; }
+
+        /// <summary>Sugestoes do autocomplete, separadas por virgula (opcional).</summary>
+        [MaxLength(2000)]
+        public string? Sugestoes { get; set; }
+
+        public int? Ordem { get; set; }
+    }
+
+    /// <summary>Secao da dossie (ex.: "2. Evolucao dos parametros vocais").</summary>
+    public sealed class DossieSecaoDto
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; } = string.Empty;
+        public string? Descricao { get; set; }
+        /// <summary>ESCALA | MEDIDAS | REGISTROS | SESSOES.</summary>
+        public string Tipo { get; set; } = "ESCALA";
+        public int Ordem { get; set; }
+        public List<DossieItemDto> Itens { get; set; } = new();
+    }
+
+    public sealed class DossieSecaoRequestDto
+    {
+        [Required, MaxLength(150)]
+        public string Nome { get; set; } = string.Empty;
+
+        [MaxLength(1000)]
+        public string? Descricao { get; set; }
+
+        /// <summary>ESCALA | MEDIDAS | REGISTROS (SESSOES tem rota propria).</summary>
+        [MaxLength(20)]
+        public string Tipo { get; set; } = "ESCALA";
+
+        public int? Ordem { get; set; }
+    }
+
+    /// <summary>
+    /// Catalogo completo do formulario: o frontend NAO conhece as secoes nem os
+    /// parametros -- ele desenha o que vier daqui. Inclui tambem as listas que
+    /// antes eram fixas no documento (classificacao vocal e autoavaliacao).
+    /// </summary>
+    public sealed class DossieCatalogoDto
+    {
+        public List<DossieConjuntoDto> Conjuntos { get; set; } = new();
+        public List<DossieSecaoDto> Secoes { get; set; } = new();
+        public List<string> ClassificacoesVocais { get; set; } = new();
+        public List<string> PerguntasAutoavaliacao { get; set; } = new();
+        /// <summary>Escala pedagogica (texto de apoio da secao ESCALA).</summary>
+        public string EscalaPedagogica { get; set; } = string.Empty;
+    }
+
+    /// <summary>Valor de UMA celula da grade (conjunto x item).</summary>
+    public sealed class DossieRespostaDto
+    {
+        public Guid SecaoId { get; set; }
+        public Guid? ItemId { get; set; }
+        public string ItemNome { get; set; } = string.Empty;
+        public Guid ConjuntoId { get; set; }
+        public string? Valor { get; set; }
+    }
+
+    public sealed class DossieRespostaRequestDto
+    {
+        public Guid SecaoId { get; set; }
+        public Guid? ItemId { get; set; }
+        [MaxLength(200)]
+        public string? ItemNome { get; set; }
+        public Guid ConjuntoId { get; set; }
+        [MaxLength(500)]
+        public string? Valor { get; set; }
+    }
+
+    /// <summary>Linha do acompanhamento por sessao/aula (secao 6).</summary>
+    public sealed class DossieSessaoDto
+    {
+        public Guid Id { get; set; }
+        public DateTime? Data { get; set; }
+        public string? ObjetivoAula { get; set; }
+        public string? ExerciciosAplicados { get; set; }
+        public string? RespostaVocal { get; set; }
+        public string? Orientacoes { get; set; }
+        public int Ordem { get; set; }
+    }
+
+    public sealed class DossieSessaoRequestDto
+    {
+        public DateTime? Data { get; set; }
+        [MaxLength(200)]
+        public string? ObjetivoAula { get; set; }
+        [MaxLength(500)]
+        public string? ExerciciosAplicados { get; set; }
+        [MaxLength(500)]
+        public string? RespostaVocal { get; set; }
+        [MaxLength(500)]
+        public string? Orientacoes { get; set; }
+    }
+
+    /// <summary>Dossie completo de um aluno (cabecalho + grade + sessoes).</summary>
+    public sealed class DossieVocalDto
+    {
+        public Guid Id { get; set; }
+        public Guid AlunoId { get; set; }
+        public string AlunoNome { get; set; } = string.Empty;
+        public string AlunoEmail { get; set; } = string.Empty;
+        public Guid ProjetoId { get; set; }
+        public string ProjetoNome { get; set; } = string.Empty;
+        public string? ProjetoCategoria { get; set; }
+        public bool PodeEditar { get; set; }
+
+        // 1. Identificacao do cantor
+        public string? Nome { get; set; }
+        public string? Idade { get; set; }
+        public DateTime? DataAvaliacao { get; set; }
+        public string? ExperienciaMusical { get; set; }
+        public string? EstiloMusical { get; set; }
+        public string? DificuldadeRelatada { get; set; }
+        public string? ObjetivosVocais { get; set; }
+        public string? ClassificacaoVocal { get; set; }
+        public string? ClassificacaoVocalOutra { get; set; }
+        public string? TimbrePassagem { get; set; }
+        public DateTime? Reavaliacao30 { get; set; }
+        public DateTime? Reavaliacao60 { get; set; }
+        public DateTime? Reavaliacao90 { get; set; }
+
+        // 4. Autoavaliacao do cantor
+        public string? AutoSenteFacilidade { get; set; }
+        public string? AutoReducaoEsforco { get; set; }
+        public string? AutoCansaco { get; set; }
+        public string? AutoNotasMaisConforto { get; set; }
+        public string? AutoSegurancaRepertorio { get; set; }
+
+        // 5. Sintese e planejamento
+        public string? PrincipaisAvancos { get; set; }
+        public string? PontosADesenvolver { get; set; }
+        public string? MetasProximoPeriodo { get; set; }
+        public string? ObservacoesAdicionais { get; set; }
+        public string? PeriodoAcompanhamento { get; set; }
+
+        public List<DossieRespostaDto> Respostas { get; set; } = new();
+        public List<DossieSessaoDto> Sessoes { get; set; } = new();
+        public DateTime? CreatedAt { get; set; }
+        public DateTime? AtualizadoEm { get; set; }
+    }
+
+    /// <summary>Corpo do PUT: cabecalho + grade inteira (upsert das celulas).</summary>
+    public sealed class DossieVocalRequestDto
+    {
+        [MaxLength(150)]
+        public string? Nome { get; set; }
+        [MaxLength(10)]
+        public string? Idade { get; set; }
+        public DateTime? DataAvaliacao { get; set; }
+        [MaxLength(200)]
+        public string? ExperienciaMusical { get; set; }
+        [MaxLength(200)]
+        public string? EstiloMusical { get; set; }
+        [MaxLength(500)]
+        public string? DificuldadeRelatada { get; set; }
+        [MaxLength(500)]
+        public string? ObjetivosVocais { get; set; }
+        [MaxLength(60)]
+        public string? ClassificacaoVocal { get; set; }
+        [MaxLength(100)]
+        public string? ClassificacaoVocalOutra { get; set; }
+        [MaxLength(500)]
+        public string? TimbrePassagem { get; set; }
+        public DateTime? Reavaliacao30 { get; set; }
+        public DateTime? Reavaliacao60 { get; set; }
+        public DateTime? Reavaliacao90 { get; set; }
+        [MaxLength(2000)]
+        public string? AutoSenteFacilidade { get; set; }
+        [MaxLength(2000)]
+        public string? AutoReducaoEsforco { get; set; }
+        [MaxLength(2000)]
+        public string? AutoCansaco { get; set; }
+        [MaxLength(2000)]
+        public string? AutoNotasMaisConforto { get; set; }
+        [MaxLength(2000)]
+        public string? AutoSegurancaRepertorio { get; set; }
+        [MaxLength(4000)]
+        public string? PrincipaisAvancos { get; set; }
+        [MaxLength(4000)]
+        public string? PontosADesenvolver { get; set; }
+        [MaxLength(4000)]
+        public string? MetasProximoPeriodo { get; set; }
+        [MaxLength(4000)]
+        public string? ObservacoesAdicionais { get; set; }
+        [MaxLength(100)]
+        public string? PeriodoAcompanhamento { get; set; }
+
+        public List<DossieRespostaRequestDto> Respostas { get; set; } = new();
+    }
+
+    /// <summary>Corpo do POST (criar dossie de um aluno num curso de canto).</summary>
+    public sealed class DossieVocalCriarRequestDto
+    {
+        [Required]
+        public Guid AlunoId { get; set; }
+
+        [Required]
+        public Guid ProjetoId { get; set; }
+    }
+
+    /// <summary>Linha da listagem de dossies.</summary>
+    public sealed class DossieResumoDto
+    {
+        public Guid Id { get; set; }
+        public Guid AlunoId { get; set; }
+        public string AlunoNome { get; set; } = string.Empty;
+        public Guid ProjetoId { get; set; }
+        public string ProjetoNome { get; set; } = string.Empty;
+        public DateTime? DataAvaliacao { get; set; }
+        public string? ClassificacaoVocal { get; set; }
+        public DateTime? AtualizadoEm { get; set; }
+        public int QuantidadeSessoes { get; set; }
+    }
+
+    /// <summary>
+    /// Situacao do aluno na area do dossie (GET /api/dossies-vocais/aluno/{id}):
+    /// em quais cursos de CANTO ele esta e se ja existe dossie.
+    /// </summary>
+    public sealed class DossieAlunoDisponibilidadeDto
+    {
+        public Guid AlunoId { get; set; }
+        public string AlunoNome { get; set; } = string.Empty;
+
+        /// <summary>True quando o aluno tem vinculo ativo com ao menos um curso de canto.</summary>
+        public bool DossieLiberado { get; set; }
+
+        public List<DossieCursoCantoDto> CursosCanto { get; set; } = new();
+    }
+
+    public sealed class DossieCursoCantoDto
+    {
+        public Guid ProjetoId { get; set; }
+        public string ProjetoNome { get; set; } = string.Empty;
+        public string? Categoria { get; set; }
+        /// <summary>Id do dossie ja criado para este par (aluno, curso); nulo = ainda nao criado.</summary>
+        public Guid? DossieId { get; set; }
+    }
+}

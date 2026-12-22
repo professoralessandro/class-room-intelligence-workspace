@@ -144,6 +144,45 @@ Corpo de criação:
 | matrícula duplicada | `409` |
 | arquivo acima do limite da Storage (5 MB) | `413` (repassado) |
 
+### 4.6 Dossiê vocal (`CRI-012`)
+
+> História completa em [`docs/user-stories/CRI-012-dossie-vocal.md`](../user-stories/CRI-012-dossie-vocal.md).
+
+Formulário de acompanhamento e evolução vocal do aluno de **curso de canto**, baseado na Ficha de
+Evolução Vocal (`docs/educacao-vocal/`). **Documento interno**: o ALUNO não o vê (403 em tudo).
+Conteúdo **dinâmico** — seções, parâmetros e conjuntos (colunas) são catálogo editável, e a grade
+é célula a célula, com **autocomplete** em todo campo que tem sugestões.
+
+| Verbo | Rota | Role | Descrição |
+| --- | --- | --- | --- |
+| GET | `/api/dossies-vocais/catalogo` | ADMIN, PROFESSOR | seções/itens/conjuntos + listas de apoio |
+| POST/PUT/DELETE | `/api/dossies-vocais/catalogo/secoes[/{id}]` | ADMIN, PROFESSOR | seção dinâmica |
+| POST/PUT/DELETE | `/api/dossies-vocais/catalogo/itens[/{id}]` | ADMIN, PROFESSOR | parâmetro dinâmico |
+| POST/PUT/DELETE | `/api/dossies-vocais/catalogo/conjuntos[/{id}]` | ADMIN, PROFESSOR | coluna da grade (ex.: Inicial) |
+| GET | `/api/dossies-vocais` | ADMIN, PROFESSOR | lista dossiês visíveis |
+| GET | `/api/dossies-vocais/aluno/{alunoId}` | ADMIN, PROFESSOR (escopo) | cursos de canto + dossiê existente |
+| GET | `/api/dossies-vocais/{id}` | ADMIN, PROFESSOR (dono do curso) | dossiê completo |
+| POST | `/api/dossies-vocais` | ADMIN, PROFESSOR (dono do curso) | cria `{ alunoId, projetoId }` — só curso de canto |
+| PUT | `/api/dossies-vocais/{id}` | ADMIN, PROFESSOR (dono do curso) | cabeçalho + grade (upsert) |
+| DELETE | `/api/dossies-vocais/{id}` | ADMIN, PROFESSOR (dono do curso) | exclusão lógica |
+| POST/PUT/DELETE | `/api/dossies-vocais/{id}/sessoes[/{sessaoId}]` | ADMIN, PROFESSOR (dono do curso) | acompanhamento por aula (seção 6) |
+
+| Regra | Descrição |
+| --- | --- |
+| RN80 | Dossiê é documento pedagógico interno: o ALUNO nunca o vê (`403` em qualquer rota). |
+| RN81 | Liberado só para curso de **canto** (`Categoria = "Canto"`); aluno vinculado ao curso (`AlunoProjetos`) ou matriculado em turma dele. |
+| RN82 | ADMIN em qualquer curso; PROFESSOR dono/co-atuante/responsável pelo curso; outro curso → `403`. |
+| RN83 | Conteúdo dinâmico (seções/parâmetros/conjuntos); remoção lógica; parâmetro novo por nome é semeado; célula vazia apaga o valor. |
+| RN84 | Exclusão lógica da dossiê (`Ativo=false`); histórico preservado. |
+| RN85 | Toda escrita auditada como recurso `DossieVocal`. |
+| RN86 | Um dossiê ativo por (aluno, curso); `POST` repetido devolve o existente. |
+| RN87 | Classificação vocal e autoavaliação são listas do catálogo (campo aceita "Outra" livre). |
+| RN88 | PDF pela impressão do navegador com layout A4 dedicado (`@media print`), sem dependência externa. |
+
+Frontend: rota `/app/dossies` (`professorGuard`, menu lateral para ADMIN/PROFESSOR) e botão no
+drawer de `/app/alunos` com o estado de liberação do aluno. Componentes `pages/dossies/dossies.component.ts`
+e `shared/autocomplete-input.component.ts`.
+
 ---
 
 ## 5. Regras implementadas
@@ -160,6 +199,7 @@ Corpo de criação:
 | RN08 conversa só com aluno do professor | valida matrícula antes de enfileirar |
 | RN09 auditoria em toda escrita | `ILogService.Create` + Serilog |
 | RN10 exclusão lógica | `Ativo=false`; nenhum `DELETE` físico |
+| RN80–RN88 dossiê vocal | interno ao gestor · só curso de canto · conteúdo dinâmico · PDF (§4.6) |
 
 ---
 
@@ -167,7 +207,7 @@ Corpo de criação:
 
 | Item | Detalhe |
 | --- | --- |
-| Rotas | `/workspace/projetos`, `/workspace/classes/:id`, `/workspace/aulas`, `/workspace/alunos`, `/workspace/conversations` |
+| Rotas | `/workspace/projetos`, `/workspace/classes/:id`, `/workspace/aulas`, `/workspace/alunos`, `/workspace/conversations`, `/app/dossies` (CRI-012) |
 | Estado | `signals` (`aulas`, `aulaDrawerOpen`, `form`, `calendario`) |
 | Materiais | upload via `StorageFilesService.uploadImage(...)` (já existe); YouTube/link por campo de URL |
 | Exibição | imagem/PDF/vídeo por `publicImageUrl(fileId)`; YouTube por `iframe` com ID extraído |
@@ -194,6 +234,10 @@ Corpo de criação:
 | material com `ArquivoFileId` e `UrlExterna` | `400` |
 | aula duplicada na mesma data/classe | `409` |
 | professor de outra classe acessando | `403` |
+| dossiê vocal: aluno lê/escreve | `403` (RN80) |
+| dossiê vocal: curso que não é de canto | `400` (RN81) |
+| dossiê vocal: professor de outro curso | `403` (RN82) |
+| dossiê vocal: parâmetro/conjunto dinâmico e upsert da grade | 21 casos em `DossieVocalTests` |
 
 ### 7.2 Frontend + navegador
 

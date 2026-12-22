@@ -115,6 +115,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 "aluno" => "Aluno",
                 "usuario" => "Usuario",
                 "auth" => "Autenticacao",
+                "dossies-vocais" => "DossieVocal",
                 _ => segmentos[1]
             };
 

@@ -200,6 +200,7 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
             "Geografia",
             "Artes",
             "Musica",
+            "Canto",
             "Educacao Financeira",
             "Preparacao para Provas"
         };

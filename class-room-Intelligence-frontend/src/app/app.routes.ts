@@ -54,6 +54,12 @@ export const routes: Routes = [
         title: 'Alunos · Class Room Intelligence',
       },
       {
+        path: 'dossies',
+        canActivate: [professorGuard],
+        loadComponent: () => import('./pages/dossies/dossies.component').then((m) => m.DossiesComponent),
+        title: 'Dossie vocal · Class Room Intelligence',
+      },
+      {
         path: 'usuarios',
         canActivate: [adminGuard],
         loadComponent: () => import('./pages/usuarios/usuarios.component').then((m) => m.UsuariosComponent),

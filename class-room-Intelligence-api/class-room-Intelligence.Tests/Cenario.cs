@@ -75,6 +75,12 @@ namespace ClassRoomIntelligence.Tests
             // Banco limpo a cada rodada: os testes nao dependem de ordem.
             await db.Database.ExecuteSqlRawAsync("""
                 DELETE FROM ESCOLA.WhatsAppMensagens;
+                DELETE FROM ESCOLA.DossieVocalRespostas;
+                DELETE FROM ESCOLA.DossieVocalSessoes;
+                DELETE FROM ESCOLA.DossieVocais;
+                DELETE FROM ESCOLA.DossieVocalItens;
+                DELETE FROM ESCOLA.DossieVocalSecoes;
+                DELETE FROM ESCOLA.DossieVocalConjuntos;
                 DELETE FROM ESCOLA.AlunoComentarios;
                 DELETE FROM ESCOLA.AulaFormularioRespostasItens;
                 DELETE FROM ESCOLA.AulaFormularioRespostas;

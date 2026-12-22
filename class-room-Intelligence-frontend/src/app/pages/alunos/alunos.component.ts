@@ -1,8 +1,9 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { mensagemErro } from '../../core/auth.interceptor';
-import { Aula, AlunoDetalhe, AlunoResumo, ComentarioAluno, Guid, Visibilidade } from '../../core/models';
+import { Aula, AlunoDetalhe, AlunoResumo, ComentarioAluno, DossieAlunoDisponibilidade, Guid, Visibilidade } from '../../core/models';
 import { rotuloStatus, statusDaAula, urlFoto } from '../../core/aula-status';
 import { StorageFilesService } from '../../core/storage-files.service';
 
@@ -107,6 +108,39 @@ import { StorageFilesService } from '../../core/storage-files.service';
         </div>
 
         <div class="secoes">
+          <section>
+            <div class="between">
+              <h4 style="margin:0">Dossie vocal</h4>
+              @if (dossieAluno(); as disp) {
+                @if (disp.dossieLiberado) {
+                  <span class="badge badge-ok">Liberado · curso de canto</span>
+                } @else {
+                  <span class="badge badge-neutral">Somente cursos de canto</span>
+                }
+              }
+            </div>
+            @if (dossieAluno(); as disp) {
+              @if (disp.dossieLiberado) {
+                @if (disp.cursosCanto[0].dossieId; as dossieId) {
+                  <button class="btn btn-primary btn-sm" type="button" (click)="abrirDossieDoAluno(dossieId)">
+                    Abrir dossie vocal
+                  </button>
+                } @else {
+                  <button class="btn btn-primary btn-sm" type="button" (click)="abrirDossieDoAluno(d.id)">
+                    Criar dossie vocal
+                  </button>
+                }
+                <p class="muted small" style="margin:.4rem 0 0">
+                  Curso(s) de canto: {{ nomesCursosCanto(disp) }}. Documento interno: o aluno nao visualiza.
+                </p>
+              } @else {
+                <p class="muted small" style="margin:.4rem 0 0">
+                  O dossie vocal e liberado para alunos vinculados a um curso de canto (categoria Canto).
+                </p>
+              }
+            }
+          </section>
+
           <section>
             <h4>Turmas</h4>
             @if (d.classes.length === 0) {
@@ -237,6 +271,7 @@ import { StorageFilesService } from '../../core/storage-files.service';
 })
 export class AlunosComponent {
   private readonly api = inject(ApiService);
+  private readonly router = inject(Router);
   readonly storage = inject(StorageFilesService);
 
   readonly alunos = signal<AlunoResumo[]>([]);
@@ -244,6 +279,8 @@ export class AlunosComponent {
   readonly carregando = signal(true);
   readonly erro = signal<string | null>(null);
   readonly aviso = signal<string | null>(null);
+
+  readonly dossieAluno = signal<DossieAlunoDisponibilidade | null>(null);
 
   readonly busca = signal('');
   readonly classeFiltro = signal<Guid | null>(null);
@@ -302,10 +339,27 @@ export class AlunosComponent {
     this.aviso.set(null);
     this.textoComentario = '';
     this.visibilidade = 'Publico';
+    this.dossieAluno.set(null);
     this.api.obterAluno(a.id).subscribe({
       next: (d) => this.detalhe.set(d),
       error: (e) => this.erro.set(mensagemErro(e)),
     });
+    // O dossie so e liberado se o aluno estiver em curso de canto (a autoridade
+    // e o servidor; aqui e so para decidir o botao).
+    this.api.obterDossieDoAluno(a.id).subscribe({
+      next: (disp) => this.dossieAluno.set(disp),
+      error: () => this.dossieAluno.set(null),
+    });
+  }
+
+  /** Vai para a tela de dossies; se ja existe, abre direto, senao abre o modal de criacao. */
+  abrirDossieDoAluno(alvo: Guid): void {
+    this.detalhe.set(null);
+    this.router.navigate(['/app/dossies'], { queryParams: { abrir: alvo } });
+  }
+
+  nomesCursosCanto(disp: DossieAlunoDisponibilidade): string {
+    return disp.cursosCanto.map((c) => c.projetoNome).join(', ');
   }
 
   fechar(): void { this.detalhe.set(null); }

@@ -35,6 +35,14 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
         public DbSet<AulaProgresso> AulaProgressos => Set<AulaProgresso>();
         public DbSet<AlunoComentario> AlunoComentarios => Set<AlunoComentario>();
 
+        /// <summary>Dossie vocal (CRI-012): secoes/itens/conjuntos dinamicos e respostas.</summary>
+        public DbSet<DossieVocal> DossieVocais => Set<DossieVocal>();
+        public DbSet<DossieVocalSecao> DossieVocalSecoes => Set<DossieVocalSecao>();
+        public DbSet<DossieVocalItem> DossieVocalItens => Set<DossieVocalItem>();
+        public DbSet<DossieVocalConjunto> DossieVocalConjuntos => Set<DossieVocalConjunto>();
+        public DbSet<DossieVocalResposta> DossieVocalRespostas => Set<DossieVocalResposta>();
+        public DbSet<DossieVocalSessao> DossieVocalSessoes => Set<DossieVocalSessao>();
+
         /// <summary>Formulario (prova/questionario) da aula e as respostas/notas.</summary>
         public DbSet<AulaFormulario> AulaFormularios => Set<AulaFormulario>();
         public DbSet<PerguntaAulaFormulario> AulaFormularioPerguntas => Set<PerguntaAulaFormulario>();
@@ -244,6 +252,75 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
                     .WithMany()
                     .HasForeignKey(x => x.AutorId)
                     .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // -------------------------------------------------------------
+            // DOSSIE VOCAL (CRI-012) -- conteudo DINAMICO
+            // -------------------------------------------------------------
+            modelBuilder.Entity<DossieVocal>(e =>
+            {
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                e.HasIndex(x => new { x.AlunoId, x.ProjetoId, x.Ativo });
+                e.HasIndex(x => new { x.ProjetoId, x.AlunoId });
+                e.HasOne(x => x.Projeto)
+                    .WithMany()
+                    .HasForeignKey(x => x.ProjetoId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne<Usuario>()
+                    .WithMany()
+                    .HasForeignKey(x => x.AlunoId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<DossieVocalSecao>(e =>
+            {
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                e.HasIndex(x => x.Nome).IsUnique();
+                e.HasIndex(x => x.Ordem);
+            });
+
+            modelBuilder.Entity<DossieVocalItem>(e =>
+            {
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                e.HasIndex(x => new { x.SecaoId, x.Nome }).IsUnique();
+                e.HasOne(x => x.Secao)
+                    .WithMany(x => x.Itens)
+                    .HasForeignKey(x => x.SecaoId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<DossieVocalConjunto>(e =>
+            {
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                e.HasIndex(x => x.Nome).IsUnique();
+                e.HasIndex(x => x.Ordem);
+            });
+
+            modelBuilder.Entity<DossieVocalResposta>(e =>
+            {
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                // Uma celula por (aluno, conjunto, item): atualizar = upsert.
+                e.HasIndex(x => new { x.AlunoId, x.ConjuntoId, x.ItemId }).IsUnique()
+                    .HasFilter("[ItemId] IS NOT NULL");
+                e.HasIndex(x => new { x.AlunoId, x.ConjuntoId, x.ItemNome });
+                e.HasOne<DossieVocalItem>()
+                    .WithMany()
+                    .HasForeignKey(x => x.ItemId)
+                    .OnDelete(DeleteBehavior.SetNull);
+                e.HasOne<DossieVocalConjunto>()
+                    .WithMany()
+                    .HasForeignKey(x => x.ConjuntoId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<DossieVocalSessao>(e =>
+            {
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                e.HasIndex(x => new { x.DossieId, x.Ordem });
+                e.HasOne(x => x.Dossie)
+                    .WithMany(x => x.Sessoes)
+                    .HasForeignKey(x => x.DossieId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             // -------------------------------------------------------------

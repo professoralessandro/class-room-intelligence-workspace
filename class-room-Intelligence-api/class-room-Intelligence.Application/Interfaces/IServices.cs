@@ -155,3 +155,55 @@ namespace ClassRoomIntelligence.Application.Interfaces
         Task<DashboardDto> ObterAsync(EscopoUsuario escopo, CancellationToken ct = default);
     }
 }
+
+namespace ClassRoomIntelligence.Application.Interfaces
+{
+    /// <summary>
+    /// Dossie vocal (CRI-012): formulario de acompanhamento e evolucao vocal de
+    /// um aluno em um curso de CANTO. Conteudo DINAMICO (secoes, parametros e
+    /// conjuntos editaveis) e documento PEDAGOGICO INTERNO -- o ALUNO nunca o ve.
+    /// </summary>
+    public interface IDossieVocalService
+    {
+        // ---- catalogo (secoes, parametros e conjuntos da grade) ----
+
+        Task<DossieCatalogoDto> CatalogoAsync(EscopoUsuario escopo, CancellationToken ct = default);
+
+        Task<DossieSecaoDto> CriarSecaoAsync(DossieSecaoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+        Task<DossieSecaoDto> AtualizarSecaoAsync(Guid id, DossieSecaoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+        Task RemoverSecaoAsync(Guid id, EscopoUsuario escopo, CancellationToken ct = default);
+
+        Task<DossieItemDto> CriarItemAsync(DossieItemRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+        Task<DossieItemDto> AtualizarItemAsync(Guid id, DossieItemRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+        Task RemoverItemAsync(Guid id, EscopoUsuario escopo, CancellationToken ct = default);
+
+        Task<DossieConjuntoDto> CriarConjuntoAsync(DossieConjuntoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+        Task<DossieConjuntoDto> AtualizarConjuntoAsync(Guid id, DossieConjuntoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+        Task RemoverConjuntoAsync(Guid id, EscopoUsuario escopo, CancellationToken ct = default);
+
+        // ---- dossies do aluno ----
+
+        /// <summary>Lista os dossies visiveis ao gestor (opcionalmente filtrado por curso/aluno).</summary>
+        Task<IReadOnlyList<DossieResumoDto>> ListarAsync(Guid? projetoId, Guid? alunoId, EscopoUsuario escopo, CancellationToken ct = default);
+
+        /// <summary>Cursos de CANTO do aluno (onde a dossie e liberada) e se ja existe dossie.</summary>
+        Task<DossieAlunoDisponibilidadeDto> DisponibilidadeDoAlunoAsync(Guid alunoId, EscopoUsuario escopo, CancellationToken ct = default);
+
+        Task<DossieVocalDto> ObterAsync(Guid id, EscopoUsuario escopo, CancellationToken ct = default);
+
+        /// <summary>Cria a dossie do aluno num curso de canto (RN81: so canto libera).</summary>
+        Task<DossieVocalDto> CriarAsync(DossieVocalCriarRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+
+        /// <summary>Salva cabecalho + grade (upsert das celulas).</summary>
+        Task<DossieVocalDto> AtualizarAsync(Guid id, DossieVocalRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+
+        /// <summary>Exclusao LOGICA da dossie (RN10).</summary>
+        Task RemoverAsync(Guid id, EscopoUsuario escopo, CancellationToken ct = default);
+
+        // ---- sessoes (secao 6) ----
+
+        Task<DossieSessaoDto> AdicionarSessaoAsync(Guid dossieId, DossieSessaoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+        Task<DossieSessaoDto> AtualizarSessaoAsync(Guid dossieId, Guid sessaoId, DossieSessaoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+        Task RemoverSessaoAsync(Guid dossieId, Guid sessaoId, EscopoUsuario escopo, CancellationToken ct = default);
+    }
+}

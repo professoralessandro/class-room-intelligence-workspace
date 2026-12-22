@@ -393,6 +393,354 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.ToTable("Classes", "ESCOLA");
                 });
 
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AlunoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("AutoCansaco")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("AutoNotasMaisConforto")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("AutoReducaoEsforco")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("AutoSegurancaRepertorio")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("AutoSenteFacilidade")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("ClassificacaoVocal")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("ClassificacaoVocalOutra")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DataCadastro")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<Guid>("CriadoPorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DataAvaliacao")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DificuldadeRelatada")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("EstiloMusical")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("ExperienciaMusical")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Idade")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("MetasProximoPeriodo")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("Nome")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("ObjetivosVocais")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ObservacoesAdicionais")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("PeriodoAcompanhamento")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("PontosADesenvolver")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("PrincipaisAvancos")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<Guid>("ProjetoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("Reavaliacao30")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("Reavaliacao60")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("Reavaliacao90")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TimbrePassagem")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjetoId", "AlunoId");
+
+                    b.HasIndex("AlunoId", "ProjetoId", "Ativo");
+
+                    b.ToTable("DossieVocais", "ESCOLA");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocalConjunto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DataCadastro")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Nome")
+                        .IsUnique();
+
+                    b.HasIndex("Ordem");
+
+                    b.ToTable("DossieVocalConjuntos", "ESCOLA");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocalItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DataCadastro")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("Descricao")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SecaoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SugestoesCsv")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SecaoId", "Nome")
+                        .IsUnique();
+
+                    b.ToTable("DossieVocalItens", "ESCOLA");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocalResposta", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AlunoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("AtualizadoEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("AtualizadoPorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ConjuntoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DataCadastro")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<Guid?>("DossieVocalId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ItemNome")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("SecaoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Valor")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConjuntoId");
+
+                    b.HasIndex("DossieVocalId");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("AlunoId", "ConjuntoId", "ItemId")
+                        .IsUnique()
+                        .HasFilter("[ItemId] IS NOT NULL");
+
+                    b.HasIndex("AlunoId", "ConjuntoId", "ItemNome");
+
+                    b.ToTable("DossieVocalRespostas", "ESCOLA");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocalSecao", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DataCadastro")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("Descricao")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SugestoesCsv")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Nome")
+                        .IsUnique();
+
+                    b.HasIndex("Ordem");
+
+                    b.ToTable("DossieVocalSecoes", "ESCOLA");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocalSessao", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DataCadastro")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<DateTime?>("Data")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("DossieId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ExerciciosAplicados")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ObjetivoAula")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Orientacoes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("RespostaVocal")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DossieId", "Ordem");
+
+                    b.ToTable("DossieVocalSessoes", "ESCOLA");
+                });
+
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.LembreteAulaEnviado", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1014,6 +1362,63 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.Navigation("Projeto");
                 });
 
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocal", b =>
+                {
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.Usuarios.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("AlunoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.Projeto", "Projeto")
+                        .WithMany()
+                        .HasForeignKey("ProjetoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Projeto");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocalItem", b =>
+                {
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocalSecao", "Secao")
+                        .WithMany("Itens")
+                        .HasForeignKey("SecaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Secao");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocalResposta", b =>
+                {
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocalConjunto", null)
+                        .WithMany()
+                        .HasForeignKey("ConjuntoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocal", null)
+                        .WithMany("Respostas")
+                        .HasForeignKey("DossieVocalId");
+
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocalItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocalSessao", b =>
+                {
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocal", "Dossie")
+                        .WithMany("Sessoes")
+                        .HasForeignKey("DossieId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Dossie");
+                });
+
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.LembreteAulaEnviado", b =>
                 {
                     b.HasOne("ClassRoomIntelligence.Domain.Entities.Usuarios.Usuario", null)
@@ -1136,6 +1541,18 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.Navigation("Aulas");
 
                     b.Navigation("Matriculas");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocal", b =>
+                {
+                    b.Navigation("Respostas");
+
+                    b.Navigation("Sessoes");
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocalSecao", b =>
+                {
+                    b.Navigation("Itens");
                 });
 
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.PerguntaAulaFormulario", b =>

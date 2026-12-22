@@ -64,6 +64,13 @@ import { PreferenciaTema, TemaService } from '../core/tema.service';
               </span> Alunos
             </a>
           }
+          @if (auth.podeVerPrivado()) {
+            <a routerLink="/app/dossies" routerLinkActive="ativo" (click)="fechar()">
+              <span class="ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M7 7c0 3 2 5 5 5s5-2 5-5"/><path d="M8 21h8"/></svg>
+              </span> Dossie vocal
+            </a>
+          }
           @if (auth.ehAdmin()) {
             <a routerLink="/app/usuarios" routerLinkActive="ativo" (click)="fechar()">
               <span class="ico" aria-hidden="true">

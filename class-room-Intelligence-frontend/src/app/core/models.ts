@@ -467,3 +467,175 @@ export interface DashboardEscola {
   escritasHoje: number;
   ultimasEscritas: AuditoriaResumo[];
 }
+
+// =============================================================================
+// DOSSIE VOCAL (CRI-012) -- formulario DINAMICO de acompanhamento vocal
+// =============================================================================
+// O formulario NAO e fixo no template: secoes, parametros (itens) e conjuntos
+// (colunas da grade) vem do catalogo e sao editaveis pelo gestor. O valor de
+// cada celula da grade vive em `respostas`.
+
+/** Conjunto de parametros = UMA COLUNA da grade (ex.: Inicial, 30 dias...). */
+export interface DossieConjunto {
+  id: Guid;
+  nome: string;
+  ordem: number;
+}
+
+export interface DossieItem {
+  id: Guid;
+  secaoId: Guid;
+  nome: string;
+  descricao?: string | null;
+  /** Sugestoes do autocomplete (vazio = texto livre). */
+  sugestoes: string[];
+  ordem: number;
+}
+
+/** ESCALA (1..5/N/A) | MEDIDAS (valor livre) | REGISTROS (grave/aguda) | SESSOES. */
+export type DossieTipoSecao = 'ESCALA' | 'MEDIDAS' | 'REGISTROS' | 'SESSOES';
+
+export interface DossieSecao {
+  id: Guid;
+  nome: string;
+  descricao?: string | null;
+  tipo: DossieTipoSecao;
+  ordem: number;
+  itens: DossieItem[];
+}
+
+export interface DossieCatalogo {
+  conjuntos: DossieConjunto[];
+  secoes: DossieSecao[];
+  classificacoesVocais: string[];
+  perguntasAutoavaliacao: string[];
+  escalaPedagogica: string;
+}
+
+export interface DossieResposta {
+  secaoId: Guid;
+  itemId?: Guid | null;
+  itemNome: string;
+  conjuntoId: Guid;
+  valor?: string | null;
+}
+
+export interface DossieRespostaPayload {
+  secaoId: Guid;
+  itemId?: Guid | null;
+  itemNome?: string | null;
+  conjuntoId: Guid;
+  valor?: string | null;
+}
+
+export interface DossieSessao {
+  id: Guid;
+  data?: string | null;
+  objetivoAula?: string | null;
+  exerciciosAplicados?: string | null;
+  respostaVocal?: string | null;
+  orientacoes?: string | null;
+  ordem: number;
+}
+
+export interface DossieSessaoPayload {
+  data?: string | null;
+  objetivoAula?: string | null;
+  exerciciosAplicados?: string | null;
+  respostaVocal?: string | null;
+  orientacoes?: string | null;
+}
+
+export interface DossieVocal {
+  id: Guid;
+  alunoId: Guid;
+  alunoNome: string;
+  alunoEmail: string;
+  projetoId: Guid;
+  projetoNome: string;
+  projetoCategoria?: string | null;
+  podeEditar: boolean;
+  nome?: string | null;
+  idade?: string | null;
+  dataAvaliacao?: string | null;
+  experienciaMusical?: string | null;
+  estiloMusical?: string | null;
+  dificuldadeRelatada?: string | null;
+  objetivosVocais?: string | null;
+  classificacaoVocal?: string | null;
+  classificacaoVocalOutra?: string | null;
+  timbrePassagem?: string | null;
+  reavaliacao30?: string | null;
+  reavaliacao60?: string | null;
+  reavaliacao90?: string | null;
+  autoSenteFacilidade?: string | null;
+  autoReducaoEsforco?: string | null;
+  autoCansaco?: string | null;
+  autoNotasMaisConforto?: string | null;
+  autoSegurancaRepertorio?: string | null;
+  principaisAvancos?: string | null;
+  pontosADesenvolver?: string | null;
+  metasProximoPeriodo?: string | null;
+  observacoesAdicionais?: string | null;
+  periodoAcompanhamento?: string | null;
+  respostas: DossieResposta[];
+  sessoes: DossieSessao[];
+  createdAt?: string | null;
+  atualizadoEm?: string | null;
+}
+
+/** Corpo do PUT: cabecalho + grade inteira (upsert das celulas). */
+export interface DossieVocalPayload {
+  nome?: string | null;
+  idade?: string | null;
+  dataAvaliacao?: string | null;
+  experienciaMusical?: string | null;
+  estiloMusical?: string | null;
+  dificuldadeRelatada?: string | null;
+  objetivosVocais?: string | null;
+  classificacaoVocal?: string | null;
+  classificacaoVocalOutra?: string | null;
+  timbrePassagem?: string | null;
+  reavaliacao30?: string | null;
+  reavaliacao60?: string | null;
+  reavaliacao90?: string | null;
+  autoSenteFacilidade?: string | null;
+  autoReducaoEsforco?: string | null;
+  autoCansaco?: string | null;
+  autoNotasMaisConforto?: string | null;
+  autoSegurancaRepertorio?: string | null;
+  principaisAvancos?: string | null;
+  pontosADesenvolver?: string | null;
+  metasProximoPeriodo?: string | null;
+  observacoesAdicionais?: string | null;
+  periodoAcompanhamento?: string | null;
+  respostas: DossieRespostaPayload[];
+}
+
+export interface DossieResumo {
+  id: Guid;
+  alunoId: Guid;
+  alunoNome: string;
+  projetoId: Guid;
+  projetoNome: string;
+  dataAvaliacao?: string | null;
+  classificacaoVocal?: string | null;
+  atualizadoEm?: string | null;
+  quantidadeSessoes: number;
+}
+
+export interface DossieCursoCanto {
+  projetoId: Guid;
+  projetoNome: string;
+  categoria?: string | null;
+  /** Id do dossie ja criado para este (aluno, curso); nulo = ainda nao criado. */
+  dossieId?: Guid | null;
+}
+
+/** Situacao do aluno: onde o dossie esta liberado e se ja existe. */
+export interface DossieAlunoDisponibilidade {
+  alunoId: Guid;
+  alunoNome: string;
+  dossieLiberado: boolean;
+  cursosCanto: DossieCursoCanto[];
+}
