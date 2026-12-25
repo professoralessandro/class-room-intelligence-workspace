@@ -165,9 +165,21 @@ namespace ClassRoomIntelligence.Application.Interfaces
     /// </summary>
     public interface IDossieVocalService
     {
+        // ---- tipos de dossie (o menu "Dossie" e generico) ----
+
+        /// <summary>Tipos ATIVOS; <paramref name="somenteDisponiveis"/> = so os que tem formulario.</summary>
+        Task<IReadOnlyList<DossieTipoDto>> TiposAsync(bool somenteDisponiveis, EscopoUsuario escopo, CancellationToken ct = default);
+        Task<DossieTipoDto> CriarTipoAsync(DossieTipoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+        Task<DossieTipoDto> AtualizarTipoAsync(Guid id, DossieTipoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+        Task RemoverTipoAsync(Guid id, EscopoUsuario escopo, CancellationToken ct = default);
+
         // ---- catalogo (secoes, parametros e conjuntos da grade) ----
 
-        Task<DossieCatalogoDto> CatalogoAsync(EscopoUsuario escopo, CancellationToken ct = default);
+        /// <summary>
+        /// Catalogo do formulario. <paramref name="dossieTipoId"/> nulo = tipo
+        /// VOCAL; <paramref name="categoriaCurso"/> nulo = o tipo informado.
+        /// </summary>
+        Task<DossieCatalogoDto> CatalogoAsync(EscopoUsuario escopo, Guid? dossieTipoId = null, string? categoriaCurso = null, CancellationToken ct = default);
 
         Task<DossieSecaoDto> CriarSecaoAsync(DossieSecaoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
         Task<DossieSecaoDto> AtualizarSecaoAsync(Guid id, DossieSecaoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);

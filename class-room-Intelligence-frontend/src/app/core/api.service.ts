@@ -14,6 +14,7 @@ import {
   DossieSecao,
   DossieSessao,
   DossieSessaoPayload,
+  DossieTipo,
   DossieVocal,
   DossieVocalPayload,
   FormularioAulaPainel,
@@ -202,11 +203,19 @@ export class ApiService {
     return this.http.put<UsuarioCriado>(`${base}/usuarios/${id}`, payload);
   }
 
-  // ---------------- Dossie vocal (CRI-012) ----------------
+  // ---------------- Dossie (CRI-012) ----------------
   // Area do gestor (ADMIN/PROFESSOR). O ALUNO nunca acessa: o servidor -> 403.
-  /** Catalogo dinamico: secoes, parametros e conjuntos (colunas da grade). */
-  obterCatalogoDossie() {
-    return this.http.get<DossieCatalogo>(`${base}/dossies-vocais/catalogo`);
+  /** Tipos de dossie ativos; `somenteDisponiveis` = so os que tem formulario. */
+  listarTiposDossie(somenteDisponiveis = false) {
+    return this.http.get<DossieTipo[]>(`${base}/dossies-vocais/tipos`, {
+      params: new HttpParams().set('somenteDisponiveis', somenteDisponiveis),
+    });
+  }
+  /** Catalogo dinamico do tipo de dossie: secoes, parametros e conjuntos (colunas). */
+  obterCatalogoDossie(dossieTipoId?: Guid | null) {
+    let p = new HttpParams();
+    if (dossieTipoId) p = p.set('dossieTipoId', dossieTipoId);
+    return this.http.get<DossieCatalogo>(`${base}/dossies-vocais/catalogo`, { params: p });
   }
   criarSecaoDossie(payload: { nome: string; descricao?: string | null; tipo?: string; ordem?: number | null }) {
     return this.http.post<DossieSecao>(`${base}/dossies-vocais/catalogo/secoes`, payload);
@@ -249,8 +258,8 @@ export class ApiService {
   obterDossie(id: Guid) {
     return this.http.get<DossieVocal>(`${base}/dossies-vocais/${id}`);
   }
-  criarDossie(alunoId: Guid, projetoId: Guid) {
-    return this.http.post<DossieVocal>(`${base}/dossies-vocais`, { alunoId, projetoId });
+  criarDossie(alunoId: Guid, projetoId: Guid, dossieTipoId?: Guid | null) {
+    return this.http.post<DossieVocal>(`${base}/dossies-vocais`, { alunoId, projetoId, dossieTipoId: dossieTipoId ?? null });
   }
   atualizarDossie(id: Guid, payload: DossieVocalPayload) {
     return this.http.put<DossieVocal>(`${base}/dossies-vocais/${id}`, payload);

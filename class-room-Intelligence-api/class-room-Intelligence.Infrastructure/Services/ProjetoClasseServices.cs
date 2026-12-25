@@ -83,7 +83,12 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 throw new UnauthorizedAccessException("Somente professor ou ADMIN pode alterar projetos, classes e aulas.");
         }
 
-        /// <summary>Garante que o aluno tem matricula ativa em alguma classe do professor.</summary>
+        /// <summary>
+        /// Garante que o aluno pertence a algum curso do professor: matricula
+        /// ativa em alguma classe de um curso dele OU vinculo ativo com o
+        /// proprio curso (AlunoProjetos -- o ADMIN cadastra o aluno no curso
+        /// antes de existir turma; RN86 do dossie aceita as duas formas).
+        /// </summary>
         public static async Task GarantirAlunoDoProfessorAsync(ClassRoomDbContext db, Guid alunoId, EscopoUsuario e, CancellationToken ct)
         {
             if (e.EhAdmin) return;
@@ -95,6 +100,12 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 .Where(m => m.AlunoId == alunoId && m.Ativo)
                 .Join(db.Classes.AsNoTracking(), m => m.ClasseId, c => c.Id, (m, c) => c)
                 .AnyAsync(c => projetos.Contains(c.ProjetoId), ct);
+
+            if (!ok)
+            {
+                ok = await db.AlunoProjetos.AsNoTracking()
+                    .AnyAsync(ap => ap.AlunoId == alunoId && ap.Ativo && projetos.Contains(ap.ProjetoId), ct);
+            }
 
             if (!ok) throw new UnauthorizedAccessException($"Aluno {alunoId} nao pertence a nenhuma classe do professor.");
         }

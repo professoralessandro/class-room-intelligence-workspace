@@ -469,11 +469,37 @@ export interface DashboardEscola {
 }
 
 // =============================================================================
-// DOSSIE VOCAL (CRI-012) -- formulario DINAMICO de acompanhamento vocal
+// DOSSIE (CRI-012) -- menu generico "Dossie"; hoje o tipo VOCAL e o unico
+// disponivel. Tipos futuros (TECLADO...) sao cadastrados no backend e testem
+// a mesma estrutura de opcoes (tipo de dossie x curso do aluno).
 // =============================================================================
-// O formulario NAO e fixo no template: secoes, parametros (itens) e conjuntos
-// (colunas da grade) vem do catalogo e sao editaveis pelo gestor. O valor de
-// cada celula da grade vive em `respostas`.
+
+/** Tipo de dossie (VOCAL, TECLADO...). Governa o FORMULARIO e a lista de opcoes. */
+export interface DossieTipo {
+  id: Guid;
+  codigo: string;
+  nome: string;
+  tituloDocumento?: string | null;
+  descricao?: string | null;
+  /** Categoria de curso que libera este tipo (VOCAL -> "Canto"). */
+  categoriaCurso: string;
+  /** False = cadastrado, mas ainda sem formulario proprio (nao e escolhido). */
+  disponivel: boolean;
+  ordem: number;
+  ativo: boolean;
+}
+
+/** Uma opcao de "Novo dossie": tipo de dossie x curso do aluno. */
+export interface DossieOpcao {
+  dossieTipoId: Guid;
+  tipoCodigo: string;
+  tipoNome: string;
+  tituloDocumento?: string | null;
+  projetoId: Guid;
+  projetoNome: string;
+  projetoCategoria?: string | null;
+  dossieId?: Guid | null;
+}
 
 /** Conjunto de parametros = UMA COLUNA da grade (ex.: Inicial, 30 dias...). */
 export interface DossieConjunto {
@@ -505,6 +531,9 @@ export interface DossieSecao {
 }
 
 export interface DossieCatalogo {
+  dossieTipoId?: Guid | null;
+  tipoCodigo?: string | null;
+  tipoNome?: string | null;
   conjuntos: DossieConjunto[];
   secoes: DossieSecao[];
   classificacoesVocais: string[];
@@ -554,6 +583,10 @@ export interface DossieVocal {
   projetoId: Guid;
   projetoNome: string;
   projetoCategoria?: string | null;
+  dossieTipoId?: Guid | null;
+  tipoCodigo: string;
+  tipoNome: string;
+  tituloDocumento?: string | null;
   podeEditar: boolean;
   nome?: string | null;
   idade?: string | null;
@@ -618,6 +651,9 @@ export interface DossieResumo {
   alunoNome: string;
   projetoId: Guid;
   projetoNome: string;
+  dossieTipoId?: Guid | null;
+  tipoCodigo: string;
+  tipoNome: string;
   dataAvaliacao?: string | null;
   classificacaoVocal?: string | null;
   atualizadoEm?: string | null;
@@ -632,10 +668,13 @@ export interface DossieCursoCanto {
   dossieId?: Guid | null;
 }
 
-/** Situacao do aluno: onde o dossie esta liberado e se ja existe. */
+/** Situacao do aluno: opcoes (tipo de dossie x curso) liberadas e se ja ha dossie. */
 export interface DossieAlunoDisponibilidade {
   alunoId: Guid;
   alunoNome: string;
   dossieLiberado: boolean;
+  /** Opcoes liberadas: cada curso do aluno x tipo de dossie da categoria dele. */
+  opcoes: DossieOpcao[];
+  /** Compatibilidade: cursos de canto (opcoes do tipo VOCAL). */
   cursosCanto: DossieCursoCanto[];
 }

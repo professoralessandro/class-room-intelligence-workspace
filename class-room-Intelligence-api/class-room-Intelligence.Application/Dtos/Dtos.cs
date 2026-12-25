@@ -1002,6 +1002,9 @@ namespace ClassRoomIntelligence.Application.Dtos
 
     public sealed class DossieSecaoRequestDto
     {
+        /// <summary>Tipo dono da secao; nulo = VOCAL.</summary>
+        public Guid? DossieTipoId { get; set; }
+
         [Required, MaxLength(150)]
         public string Nome { get; set; } = string.Empty;
 
@@ -1022,6 +1025,10 @@ namespace ClassRoomIntelligence.Application.Dtos
     /// </summary>
     public sealed class DossieCatalogoDto
     {
+        /// <summary>Tipo dono do catalogo (VOCAL; nulo = tipo VOCAL).</summary>
+        public Guid? DossieTipoId { get; set; }
+        public string? TipoCodigo { get; set; }
+        public string? TipoNome { get; set; }
         public List<DossieConjuntoDto> Conjuntos { get; set; } = new();
         public List<DossieSecaoDto> Secoes { get; set; } = new();
         public List<string> ClassificacoesVocais { get; set; } = new();
@@ -1086,6 +1093,11 @@ namespace ClassRoomIntelligence.Application.Dtos
         public Guid ProjetoId { get; set; }
         public string ProjetoNome { get; set; } = string.Empty;
         public string? ProjetoCategoria { get; set; }
+        /// <summary>Tipo do dossie (VOCAL...), com o titulo do documento.</summary>
+        public Guid? DossieTipoId { get; set; }
+        public string TipoCodigo { get; set; } = string.Empty;
+        public string TipoNome { get; set; } = string.Empty;
+        public string? TituloDocumento { get; set; }
         public bool PodeEditar { get; set; }
 
         // 1. Identificacao do cantor
@@ -1172,7 +1184,45 @@ namespace ClassRoomIntelligence.Application.Dtos
         public List<DossieRespostaRequestDto> Respostas { get; set; } = new();
     }
 
-    /// <summary>Corpo do POST (criar dossie de um aluno num curso de canto).</summary>
+    // =========================================================================
+    // TIPO DE DOSSIE (CRI-012) -- o menu "Dossie" e generico
+    // =========================================================================
+    /// <summary>
+    /// Tipo de dossie. Hoje so VOCAL (Ficha de Evolucao Vocal), mas o sistema
+    /// permite cadastrar outros (ex.: TECLADO). Um tipo diz qual CATEGORIA DE
+    /// CURSO o libera; Disponivel=false = cadastrado, mas ainda sem formulario
+    /// proprio (nao aparece na escolha do Novo dossie).
+    /// </summary>
+    public sealed class DossieTipoDto
+    {
+        public Guid Id { get; set; }
+        public string Codigo { get; set; } = string.Empty;
+        public string Nome { get; set; } = string.Empty;
+        public string? TituloDocumento { get; set; }
+        public string? Descricao { get; set; }
+        public string CategoriaCurso { get; set; } = string.Empty;
+        public bool Disponivel { get; set; }
+        public int Ordem { get; set; }
+        public bool Ativo { get; set; }
+    }
+
+    public sealed class DossieTipoRequestDto
+    {
+        [Required, MaxLength(40)]
+        public string Codigo { get; set; } = string.Empty;
+        [Required, MaxLength(120)]
+        public string Nome { get; set; } = string.Empty;
+        [MaxLength(200)]
+        public string? TituloDocumento { get; set; }
+        [MaxLength(300)]
+        public string? Descricao { get; set; }
+        [Required, MaxLength(60)]
+        public string CategoriaCurso { get; set; } = string.Empty;
+        public bool Disponivel { get; set; } = true;
+        public int? Ordem { get; set; }
+    }
+
+    /// <summary>Corpo do POST (criar dossie de um aluno num curso).</summary>
     public sealed class DossieVocalCriarRequestDto
     {
         [Required]
@@ -1180,6 +1230,12 @@ namespace ClassRoomIntelligence.Application.Dtos
 
         [Required]
         public Guid ProjetoId { get; set; }
+
+        /// <summary>
+        /// Tipo de dossie escolhido. Nulo = o tipo unico disponivel para a
+        /// categoria do curso (hoje: VOCAL para curso de canto).
+        /// </summary>
+        public Guid? DossieTipoId { get; set; }
     }
 
     /// <summary>Linha da listagem de dossies.</summary>
@@ -1190,6 +1246,10 @@ namespace ClassRoomIntelligence.Application.Dtos
         public string AlunoNome { get; set; } = string.Empty;
         public Guid ProjetoId { get; set; }
         public string ProjetoNome { get; set; } = string.Empty;
+        /// <summary>Tipo do dossie (VOCAL, TECLADO...).</summary>
+        public Guid? DossieTipoId { get; set; }
+        public string TipoCodigo { get; set; } = string.Empty;
+        public string TipoNome { get; set; } = string.Empty;
         public DateTime? DataAvaliacao { get; set; }
         public string? ClassificacaoVocal { get; set; }
         public DateTime? AtualizadoEm { get; set; }
@@ -1198,17 +1258,36 @@ namespace ClassRoomIntelligence.Application.Dtos
 
     /// <summary>
     /// Situacao do aluno na area do dossie (GET /api/dossies-vocais/aluno/{id}):
-    /// em quais cursos de CANTO ele esta e se ja existe dossie.
+    /// quais OPCOES (tipo de dossie x curso) estao liberadas para ele e se ja
+    /// existe dossie em cada uma.
     /// </summary>
     public sealed class DossieAlunoDisponibilidadeDto
     {
         public Guid AlunoId { get; set; }
         public string AlunoNome { get; set; } = string.Empty;
 
-        /// <summary>True quando o aluno tem vinculo ativo com ao menos um curso de canto.</summary>
+        /// <summary>True quando o aluno tem ao menos uma opcao (tipo x curso).</summary>
         public bool DossieLiberado { get; set; }
 
+        /// <summary>Opcoes liberadas: tipo de dossie x curso do aluno.</summary>
+        public List<DossieOpcaoDto> Opcoes { get; set; } = new();
+
+        /// <summary>Compatibilidade: cursos de canto do aluno (opcoes do tipo VOCAL).</summary>
         public List<DossieCursoCantoDto> CursosCanto { get; set; } = new();
+    }
+
+    /// <summary>Uma opcao de "Novo dossie": tipo de dossie + curso que o libera.</summary>
+    public sealed class DossieOpcaoDto
+    {
+        public Guid DossieTipoId { get; set; }
+        public string TipoCodigo { get; set; } = string.Empty;
+        public string TipoNome { get; set; } = string.Empty;
+        public string? TituloDocumento { get; set; }
+        public Guid ProjetoId { get; set; }
+        public string ProjetoNome { get; set; } = string.Empty;
+        public string? ProjetoCategoria { get; set; }
+        /// <summary>Id do dossie ja criado para esta opcao (aluno, curso, tipo); nulo = criar.</summary>
+        public Guid? DossieId { get; set; }
     }
 
     public sealed class DossieCursoCantoDto

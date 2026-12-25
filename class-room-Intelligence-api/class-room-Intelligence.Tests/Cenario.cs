@@ -81,6 +81,7 @@ namespace ClassRoomIntelligence.Tests
                 DELETE FROM ESCOLA.DossieVocalItens;
                 DELETE FROM ESCOLA.DossieVocalSecoes;
                 DELETE FROM ESCOLA.DossieVocalConjuntos;
+                DELETE FROM ESCOLA.DossieTipos;
                 DELETE FROM ESCOLA.AlunoComentarios;
                 DELETE FROM ESCOLA.AulaFormularioRespostasItens;
                 DELETE FROM ESCOLA.AulaFormularioRespostas;

@@ -110,32 +110,32 @@ import { StorageFilesService } from '../../core/storage-files.service';
         <div class="secoes">
           <section>
             <div class="between">
-              <h4 style="margin:0">Dossie vocal</h4>
+              <h4 style="margin:0">Dossie</h4>
               @if (dossieAluno(); as disp) {
                 @if (disp.dossieLiberado) {
-                  <span class="badge badge-ok">Liberado · curso de canto</span>
+                  <span class="badge badge-ok">Liberado</span>
                 } @else {
-                  <span class="badge badge-neutral">Somente cursos de canto</span>
+                  <span class="badge badge-neutral">Sem curso compativel</span>
                 }
               }
             </div>
             @if (dossieAluno(); as disp) {
-              @if (disp.dossieLiberado) {
-                @if (disp.cursosCanto[0].dossieId; as dossieId) {
+              @if (disp.opcoes.length > 0) {
+                @if (disp.opcoes[0].dossieId; as dossieId) {
                   <button class="btn btn-primary btn-sm" type="button" (click)="abrirDossieDoAluno(dossieId)">
-                    Abrir dossie vocal
+                    Abrir dossie
                   </button>
                 } @else {
                   <button class="btn btn-primary btn-sm" type="button" (click)="abrirDossieDoAluno(d.id)">
-                    Criar dossie vocal
+                    Criar dossie
                   </button>
                 }
                 <p class="muted small" style="margin:.4rem 0 0">
-                  Curso(s) de canto: {{ nomesCursosCanto(disp) }}. Documento interno: o aluno nao visualiza.
+                  Opcoes: {{ nomesOpcoesDossie(disp) }}. Documento interno: o aluno nao visualiza.
                 </p>
               } @else {
                 <p class="muted small" style="margin:.4rem 0 0">
-                  O dossie vocal e liberado para alunos vinculados a um curso de canto (categoria Canto).
+                  O dossie aguarda um curso compativel (hoje: cursos de canto).
                 </p>
               }
             }
@@ -358,8 +358,8 @@ export class AlunosComponent {
     this.router.navigate(['/app/dossies'], { queryParams: { abrir: alvo } });
   }
 
-  nomesCursosCanto(disp: DossieAlunoDisponibilidade): string {
-    return disp.cursosCanto.map((c) => c.projetoNome).join(', ');
+  nomesOpcoesDossie(disp: DossieAlunoDisponibilidade): string {
+    return disp.opcoes.map((o) => `${o.tipoNome} (${o.projetoNome})`).join(', ');
   }
 
   fechar(): void { this.detalhe.set(null); }

@@ -57,7 +57,7 @@ export const routes: Routes = [
         path: 'dossies',
         canActivate: [professorGuard],
         loadComponent: () => import('./pages/dossies/dossies.component').then((m) => m.DossiesComponent),
-        title: 'Dossie vocal · Class Room Intelligence',
+        title: 'Dossie · Class Room Intelligence',
       },
       {
         path: 'usuarios',

@@ -144,25 +144,30 @@ Corpo de criação:
 | matrícula duplicada | `409` |
 | arquivo acima do limite da Storage (5 MB) | `413` (repassado) |
 
-### 4.6 Dossiê vocal (`CRI-012`)
+### 4.6 Dossiê (`CRI-012`) — menu genérico, com **tipos de dossiê**
 
 > História completa em [`docs/user-stories/CRI-012-dossie-vocal.md`](../user-stories/CRI-012-dossie-vocal.md).
 
-Formulário de acompanhamento e evolução vocal do aluno de **curso de canto**, baseado na Ficha de
-Evolução Vocal (`docs/educacao-vocal/`). **Documento interno**: o ALUNO não o vê (403 em tudo).
-Conteúdo **dinâmico** — seções, parâmetros e conjuntos (colunas) são catálogo editável, e a grade
-é célula a célula, com **autocomplete** em todo campo que tem sugestões.
+O menu é **Dossiê** (genérico). O formulário de acompanhamento é de um **tipo de dossiê**
+(`DossieTipos`): hoje só o **VOCAL** — Ficha de Evolução Vocal (`docs/educacao-vocal/`) — está
+`Disponivel=true`, mas o sistema é feito para ganhar outros (ex.: **TECLADO**) sem mudar a estrutra:
+cada tipo tem o seu `CategoriaCurso` (VOCAL → `Canto`), o seu formulário e a sua lista de opções.
+**Documento interno**: o ALUNO não o vê (403 em tudo). Conteúdo **dinâmico** — seções, parâmetros e
+conjuntos (colunas) são catálogo editável, e a grade é célula a célula, com **autocomplete** em
+todo campo que tem sugestões.
 
 | Verbo | Rota | Role | Descrição |
 | --- | --- | --- | --- |
-| GET | `/api/dossies-vocais/catalogo` | ADMIN, PROFESSOR | seções/itens/conjuntos + listas de apoio |
+| GET | `/api/dossies-vocais/tipos?somenteDisponiveis=` | ADMIN, PROFESSOR | tipos ativos; `true` = só os que têm formulário |
+| POST/PUT/DELETE | `/api/dossies-vocais/tipos[/{id}]` | ADMIN, PROFESSOR | tipo de dossiê (VOCAL protegido) |
+| GET | `/api/dossies-vocais/catalogo?dossieTipoId=&categoriaCurso=` | ADMIN, PROFESSOR | seções/itens/conjuntos + listas de apoio do tipo |
 | POST/PUT/DELETE | `/api/dossies-vocais/catalogo/secoes[/{id}]` | ADMIN, PROFESSOR | seção dinâmica |
 | POST/PUT/DELETE | `/api/dossies-vocais/catalogo/itens[/{id}]` | ADMIN, PROFESSOR | parâmetro dinâmico |
 | POST/PUT/DELETE | `/api/dossies-vocais/catalogo/conjuntos[/{id}]` | ADMIN, PROFESSOR | coluna da grade (ex.: Inicial) |
-| GET | `/api/dossies-vocais` | ADMIN, PROFESSOR | lista dossiês visíveis |
-| GET | `/api/dossies-vocais/aluno/{alunoId}` | ADMIN, PROFESSOR (escopo) | cursos de canto + dossiê existente |
+| GET | `/api/dossies-vocais` | ADMIN, PROFESSOR | lista dossiês visíveis (com tipo) |
+| GET | `/api/dossies-vocais/aluno/{alunoId}` | ADMIN, PROFESSOR (escopo) | `opcoes` (tipo × curso do aluno) + `dossieId` se já existe |
 | GET | `/api/dossies-vocais/{id}` | ADMIN, PROFESSOR (dono do curso) | dossiê completo |
-| POST | `/api/dossies-vocais` | ADMIN, PROFESSOR (dono do curso) | cria `{ alunoId, projetoId }` — só curso de canto |
+| POST | `/api/dossies-vocais` | ADMIN, PROFESSOR (dono do curso) | cria `{ alunoId, projetoId, dossieTipoId? }` — tipo × categoria do curso |
 | PUT | `/api/dossies-vocais/{id}` | ADMIN, PROFESSOR (dono do curso) | cabeçalho + grade (upsert) |
 | DELETE | `/api/dossies-vocais/{id}` | ADMIN, PROFESSOR (dono do curso) | exclusão lógica |
 | POST/PUT/DELETE | `/api/dossies-vocais/{id}/sessoes[/{sessaoId}]` | ADMIN, PROFESSOR (dono do curso) | acompanhamento por aula (seção 6) |
@@ -170,18 +175,24 @@ Conteúdo **dinâmico** — seções, parâmetros e conjuntos (colunas) são cat
 | Regra | Descrição |
 | --- | --- |
 | RN80 | Dossiê é documento pedagógico interno: o ALUNO nunca o vê (`403` em qualquer rota). |
-| RN81 | Liberado só para curso de **canto** (`Categoria = "Canto"`); aluno vinculado ao curso (`AlunoProjetos`) ou matriculado em turma dele. |
+| RN81 | O tipo é liberado pelo curso da **categoria** dele (`DossieTipo.CategoriaCurso`; hoje VOCAL → `Canto`); aluno vinculado ao curso (`AlunoProjetos`) ou matriculado em turma dele. Curso de outra categoria → `400`. |
 | RN82 | ADMIN em qualquer curso; PROFESSOR dono/co-atuante/responsável pelo curso; outro curso → `403`. |
 | RN83 | Conteúdo dinâmico (seções/parâmetros/conjuntos); remoção lógica; parâmetro novo por nome é semeado; célula vazia apaga o valor. |
 | RN84 | Exclusão lógica da dossiê (`Ativo=false`); histórico preservado. |
 | RN85 | Toda escrita auditada como recurso `DossieVocal`. |
-| RN86 | Um dossiê ativo por (aluno, curso); `POST` repetido devolve o existente. |
+| RN86 | Um dossiê ativo por (aluno, curso, tipo); `POST` repetido devolve o existente. |
 | RN87 | Classificação vocal e autoavaliação são listas do catálogo (campo aceita "Outra" livre). |
 | RN88 | PDF pela impressão do navegador com layout A4 dedicado (`@media print`), sem dependência externa. |
+| RN89 | Tipo de dossiê é catálogo (`Codigo`, `CategoriaCurso`, `Disponivel`, `Ordem`); tipo sem formulário não aparece no "Novo dossiê"; VOCAL não pode ser removido. |
+| RN90 | **+ Novo dossiê** lista 1 opção por (tipo disponível × curso do aluno): 1 opção → já selecionada; >1 (ex.: Canto e Teclado, se TECLADO estiver disponível) → gestor escolhe. |
 
-Frontend: rota `/app/dossies` (`professorGuard`, menu lateral para ADMIN/PROFESSOR) e botão no
-drawer de `/app/alunos` com o estado de liberação do aluno. Componentes `pages/dossies/dossies.component.ts`
-e `shared/autocomplete-input.component.ts`.
+Frontend: rota `/app/dossies` (`professorGuard`, menu lateral **“Dossiê”** para ADMIN/PROFESSOR) e botão no
+drawer de `/app/alunos`. Modal “Novo dossiê”: aluno → opções (tipo × curso) com rádio; 1 opção vem
+selecionada. Componentes `pages/dossies/dossies.component.ts` e `shared/autocomplete-input.component.ts`.
+
+**Adicionar um novo tipo** (ex.: TECLADO) exige o formulário do tipo: `POST /api/dossies-vocais/tipos`
+com `Disponivel=false` (cadastrado, invisível na escolha), e `Disponivel=true` quando as seções/itens do
+tipo existirem (o `DossieVocalSeeder` semeia só o VOCAL; as seções são por `DossieTipoId`).
 
 ---
 
@@ -199,7 +210,7 @@ e `shared/autocomplete-input.component.ts`.
 | RN08 conversa só com aluno do professor | valida matrícula antes de enfileirar |
 | RN09 auditoria em toda escrita | `ILogService.Create` + Serilog |
 | RN10 exclusão lógica | `Ativo=false`; nenhum `DELETE` físico |
-| RN80–RN88 dossiê vocal | interno ao gestor · só curso de canto · conteúdo dinâmico · PDF (§4.6) |
+| RN80–RN90 dossiê | interno ao gestor · tipos de dossiê (só canto disponível) · conteúdo dinâmico · PDF (§4.6) |
 
 ---
 
@@ -234,10 +245,10 @@ e `shared/autocomplete-input.component.ts`.
 | material com `ArquivoFileId` e `UrlExterna` | `400` |
 | aula duplicada na mesma data/classe | `409` |
 | professor de outra classe acessando | `403` |
-| dossiê vocal: aluno lê/escreve | `403` (RN80) |
-| dossiê vocal: curso que não é de canto | `400` (RN81) |
-| dossiê vocal: professor de outro curso | `403` (RN82) |
-| dossiê vocal: parâmetro/conjunto dinâmico e upsert da grade | 21 casos em `DossieVocalTests` |
+| dossiê: aluno lê/escreve | `403` (RN80) |
+| dossiê: curso sem tipo disponível | `400` (RN81) |
+| dossiê: professor de outro curso | `403` (RN82) |
+| dossiê: tipo, disponibilidade e parâmetro/conjunto dinâmico | 28 casos em `DossieVocalTests` |
 
 ### 7.2 Frontend + navegador
 

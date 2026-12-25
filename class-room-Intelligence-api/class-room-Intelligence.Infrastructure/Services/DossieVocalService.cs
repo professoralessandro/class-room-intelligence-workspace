@@ -32,23 +32,134 @@ namespace ClassRoomIntelligence.Infrastructure.Services
     public sealed class DossieVocalService : IDossieVocalService
     {
         /// <summary>Categoria de curso que libera o dossie vocal (RN81).</summary>
-        public const string CategoriaCanto = "Canto";
+        public const string CategoriaCanto = DossieVocalModelo.CategoriaCanto;
 
         private readonly ClassRoomDbContext _db;
         public DossieVocalService(ClassRoomDbContext db) => _db = db;
 
         // =====================================================================
+        // TIPOS DE DOSSIE (o menu "Dossie" e generico)
+        // =====================================================================
+        public async Task<IReadOnlyList<DossieTipoDto>> TiposAsync(bool somenteDisponiveis, EscopoUsuario escopo, CancellationToken ct = default)
+        {
+            Escopo.GarantirGestor(escopo);
+            await DossieVocalSeeder.SemearTiposAsync(_db, ct);
+
+            var q = _db.DossieTipos.AsNoTracking().Where(t => t.Ativo);
+            if (somenteDisponiveis) q = q.Where(t => t.Disponivel);
+            return await q.OrderBy(t => t.Ordem).ThenBy(t => t.Nome)
+                .Select(t => new DossieTipoDto
+                {
+                    Id = t.Id, Codigo = t.Codigo, Nome = t.Nome, TituloDocumento = t.TituloDocumento,
+                    Descricao = t.Descricao, CategoriaCurso = t.CategoriaCurso,
+                    Disponivel = t.Disponivel, Ordem = t.Ordem, Ativo = t.Ativo
+                })
+                .ToListAsync(ct);
+        }
+
+        public async Task<DossieTipoDto> CriarTipoAsync(DossieTipoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
+        {
+            Escopo.GarantirGestor(escopo);
+            var codigo = NormalizarCodigo(dto.Codigo);
+            if (codigo.Length == 0)
+                throw new ArgumentException("Informe o codigo do tipo de dossie (ex.: TECLADO).");
+            if (await _db.DossieTipos.AnyAsync(t => t.Codigo == codigo, ct))
+                throw new InvalidOperationException($"Ja existe um tipo de dossie com o codigo '{codigo}'.");
+
+            var tipo = new DossieTipo
+            {
+                Codigo = codigo,
+                Nome = dto.Nome.Trim(),
+                TituloDocumento = Limpar(dto.TituloDocumento),
+                Descricao = Limpar(dto.Descricao),
+                CategoriaCurso = NormalizarCategoriaCurso(dto.CategoriaCurso),
+                Disponivel = dto.Disponivel,
+                Ordem = dto.Ordem ?? (await _db.DossieTipos.MaxAsync(t => (int?)t.Ordem, ct) ?? 0) + 1,
+                Ativo = true
+            };
+            _db.DossieTipos.Add(tipo);
+            await _db.SaveChangesAsync(ct);
+            return Mapear(tipo);
+        }
+
+        public async Task<DossieTipoDto> AtualizarTipoAsync(Guid id, DossieTipoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
+        {
+            Escopo.GarantirGestor(escopo);
+            var tipo = await _db.DossieTipos.FirstOrDefaultAsync(t => t.Id == id && t.Ativo, ct)
+                ?? throw new KeyNotFoundException($"Tipo de dossie {id} nao encontrado.");
+
+            var codigo = NormalizarCodigo(dto.Codigo);
+            if (await _db.DossieTipos.AnyAsync(t => t.Id != id && t.Codigo == codigo, ct))
+                throw new InvalidOperationException($"Ja existe um tipo de dossie com o codigo '{codigo}'.");
+
+            tipo.Codigo = codigo;
+            tipo.Nome = dto.Nome.Trim();
+            tipo.TituloDocumento = Limpar(dto.TituloDocumento);
+            tipo.Descricao = Limpar(dto.Descricao);
+            tipo.CategoriaCurso = NormalizarCategoriaCurso(dto.CategoriaCurso);
+            tipo.Disponivel = dto.Disponivel;
+            if (dto.Ordem.HasValue) tipo.Ordem = dto.Ordem.Value;
+            await _db.SaveChangesAsync(ct);
+            return Mapear(tipo);
+        }
+
+        public async Task RemoverTipoAsync(Guid id, EscopoUsuario escopo, CancellationToken ct = default)
+        {
+            Escopo.GarantirGestor(escopo);
+            var tipo = await _db.DossieTipos.FirstOrDefaultAsync(t => t.Id == id && t.Ativo, ct)
+                ?? throw new KeyNotFoundException($"Tipo de dossie {id} nao encontrado.");
+
+            if (tipo.Codigo == DossieVocalModelo.CodigoVocal)
+                throw new InvalidOperationException("O tipo VOCAL e o tipo base do sistema e nao pode ser removido.");
+            if (await _db.DossieVocais.AnyAsync(d => d.DossieTipoId == id && d.Ativo, ct))
+                throw new InvalidOperationException("Existem dossies deste tipo; remova-os antes de desativar o tipo.");
+
+            tipo.Ativo = false;                         // RN10: exclusao logica
+            await _db.SaveChangesAsync(ct);
+        }
+
+        // =====================================================================
         // CATALOGO
         // =====================================================================
-        public async Task<DossieCatalogoDto> CatalogoAsync(EscopoUsuario escopo, CancellationToken ct = default)
+        public async Task<DossieCatalogoDto> CatalogoAsync(
+            EscopoUsuario escopo, Guid? dossieTipoId = null, string? categoriaCurso = null, CancellationToken ct = default)
         {
             Escopo.GarantirGestor(escopo);
             await DossieVocalSeeder.SemearAsync(_db, ct);
 
-            return await MontarCatalogoAsync(ct);
+            var tipo = await ResolverTipoDoCatalogoAsync(dossieTipoId, categoriaCurso, ct);
+            if (!tipo.Disponivel)
+                throw new InvalidOperationException($"O tipo de dossie '{tipo.Nome}' ainda nao tem formulario proprio.");
+
+            return await MontarCatalogoAsync(tipo, ct);
         }
 
-        private async Task<DossieCatalogoDto> MontarCatalogoAsync(CancellationToken ct)
+        /// <summary>
+        /// Resolve o tipo do catalogo: por id, ou pela categoria do curso, ou o
+        /// VOCAL (tipo padrao) quando nada foi informado.
+        /// </summary>
+        private async Task<DossieTipo> ResolverTipoDoCatalogoAsync(Guid? dossieTipoId, string? categoriaCurso, CancellationToken ct)
+        {
+            if (dossieTipoId.HasValue)
+            {
+                return await _db.DossieTipos.AsNoTracking()
+                           .FirstOrDefaultAsync(t => t.Id == dossieTipoId.Value && t.Ativo, ct)
+                       ?? throw new KeyNotFoundException($"Tipo de dossie {dossieTipoId} nao encontrado.");
+            }
+            var cat = NormalizarCategoriaCurso(categoriaCurso);
+            if (cat.Length > 0)
+            {
+                var porCategoria = await _db.DossieTipos.AsNoTracking()
+                    .Where(t => t.Ativo && t.CategoriaCurso.ToLower() == cat.ToLower())
+                    .OrderBy(t => t.Ordem).FirstOrDefaultAsync(ct);
+                if (porCategoria is not null) return porCategoria;
+            }
+            return await _db.DossieTipos.AsNoTracking()
+                .FirstOrDefaultAsync(t => t.Codigo == DossieVocalModelo.CodigoVocal, ct)
+                ?? throw new KeyNotFoundException("Tipo de dossie VOCAL nao encontrado.");
+        }
+
+        private async Task<DossieCatalogoDto> MontarCatalogoAsync(DossieTipo tipo, CancellationToken ct)
         {
             var conjuntos = await _db.DossieVocalConjuntos.AsNoTracking()
                 .Where(c => c.Ativo)
@@ -57,7 +168,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 .ToListAsync(ct);
 
             var secoes = await _db.DossieVocalSecoes.AsNoTracking()
-                .Where(s => s.Ativo)
+                .Where(s => s.Ativo && s.DossieTipoId == tipo.Id)
                 .OrderBy(s => s.Ordem).ThenBy(s => s.Nome)
                 .Select(s => new DossieSecaoDto
                 {
@@ -84,6 +195,9 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
             return new DossieCatalogoDto
             {
+                DossieTipoId = tipo.Id,
+                TipoCodigo = tipo.Codigo,
+                TipoNome = tipo.Nome,
                 Conjuntos = conjuntos,
                 Secoes = secoes,
                 ClassificacoesVocais = DossieVocalModelo.ClasificacoesVocaisPadrao.ToList(),
@@ -97,15 +211,20 @@ namespace ClassRoomIntelligence.Infrastructure.Services
         public async Task<DossieSecaoDto> CriarSecaoAsync(DossieSecaoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
         {
             Escopo.GarantirGestor(escopo);
-            await DossieVocalSeeder.SemearAsync(_db, ct);
+            var vocal = await DossieVocalSeeder.SemearTiposAsync(_db, ct);
+
+            var tipoId = dto.DossieTipoId ?? vocal.Id;
+            var tipo = await _db.DossieTipos.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tipoId && t.Ativo, ct)
+                ?? throw new KeyNotFoundException($"Tipo de dossie {tipoId} nao encontrado.");
 
             var nome = dto.Nome.Trim();
-            if (await _db.DossieVocalSecoes.AnyAsync(s => s.Nome == nome && s.Ativo, ct))
+            if (await _db.DossieVocalSecoes.AnyAsync(s => s.DossieTipoId == tipo.Id && s.Nome == nome && s.Ativo, ct))
                 throw new InvalidOperationException("Ja existe uma secao com este nome na dossie.");
 
             var ordem = dto.Ordem ?? (await _db.DossieVocalSecoes.MaxAsync(s => (int?)s.Ordem, ct) ?? 0) + 1;
             var secao = new DossieVocalSecao
             {
+                DossieTipoId = tipo.Id,
                 Nome = nome,
                 Descricao = Limpar(dto.Descricao),
                 Tipo = NormalizarTipo(dto.Tipo),
@@ -123,7 +242,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 ?? throw new KeyNotFoundException($"Secao {id} nao encontrada.");
 
             var nome = dto.Nome.Trim();
-            if (await _db.DossieVocalSecoes.AnyAsync(s => s.Id != id && s.Nome == nome && s.Ativo, ct))
+            if (await _db.DossieVocalSecoes.AnyAsync(s => s.Id != id && s.DossieTipoId == secao.DossieTipoId && s.Nome == nome && s.Ativo, ct))
                 throw new InvalidOperationException("Ja existe uma secao com este nome na dossie.");
 
             secao.Nome = nome;
@@ -282,46 +401,109 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 .GroupBy(s => s.DossieId)
                 .Select(g => new { g.Key, Total = g.Count() })
                 .ToDictionaryAsync(g => g.Key, g => g.Total, ct);
+            var tipos = await _db.DossieTipos.AsNoTracking().ToListAsync(ct);
+            var tipoPorId = tipos.ToDictionary(t => t.Id);
+            DossieTipo? TipoDe(DossieVocal d) =>
+                (d.DossieTipoId.HasValue && tipoPorId.TryGetValue(d.DossieTipoId.Value, out var t) ? t : null)
+                ?? tipoPorId.Values.FirstOrDefault(x => x.Codigo == DossieVocalModelo.CodigoVocal);
 
-            return dossies.Select(d => new DossieResumoDto
+            return dossies.Select(d =>
             {
-                Id = d.Id,
-                AlunoId = d.AlunoId,
-                AlunoNome = nomesAlunos.GetValueOrDefault(d.AlunoId) ?? string.Empty,
-                ProjetoId = d.ProjetoId,
-                ProjetoNome = nomesProjetos.GetValueOrDefault(d.ProjetoId) ?? string.Empty,
-                DataAvaliacao = d.DataAvaliacao,
-                ClassificacaoVocal = d.ClassificacaoVocal,
-                AtualizadoEm = d.UpdatedAt ?? d.CreatedAt,
-                QuantidadeSessoes = qtdSessoes.GetValueOrDefault(d.Id)
+                var tipo = TipoDe(d);
+                return new DossieResumoDto
+                {
+                    Id = d.Id,
+                    AlunoId = d.AlunoId,
+                    AlunoNome = nomesAlunos.GetValueOrDefault(d.AlunoId) ?? string.Empty,
+                    ProjetoId = d.ProjetoId,
+                    ProjetoNome = nomesProjetos.GetValueOrDefault(d.ProjetoId) ?? string.Empty,
+                    DossieTipoId = tipo?.Id ?? d.DossieTipoId,
+                    TipoCodigo = tipo?.Codigo ?? DossieVocalModelo.CodigoVocal,
+                    TipoNome = tipo?.Nome ?? DossieVocalModelo.NomeVocal,
+                    DataAvaliacao = d.DataAvaliacao,
+                    ClassificacaoVocal = d.ClassificacaoVocal,
+                    AtualizadoEm = d.UpdatedAt ?? d.CreatedAt,
+                    QuantidadeSessoes = qtdSessoes.GetValueOrDefault(d.Id)
+                };
             }).ToList();
         }
 
         public async Task<DossieAlunoDisponibilidadeDto> DisponibilidadeDoAlunoAsync(Guid alunoId, EscopoUsuario escopo, CancellationToken ct = default)
         {
             await Escopo.GarantirAlunoDoProfessorAsync(_db, alunoId, escopo, ct);
+            var vocal = await DossieVocalSeeder.SemearTiposAsync(_db, ct);
 
             var aluno = await _db.Usuarios.AsNoTracking().FirstOrDefaultAsync(u => u.Id == alunoId, ct)
                 ?? throw new KeyNotFoundException($"Aluno {alunoId} nao encontrado.");
 
-            var cursosCanto = await CursosDeCantoDoAlunoAsync(alunoId, escopo, ct);
+            // RN89: o tipo de dossie e liberado para o aluno quando ele tem
+            // vinculo com um curso da CATEGORIA que o tipo atende (VOCAL -> Canto).
+            // Cada curso rende UMA opcao por tipo disponivel daquela categoria.
+            var visiveis = Escopo.ProjetosVisiveis(_db, escopo);
+            var cursos = await _db.Projetos.AsNoTracking()
+                .Where(p => visiveis.Contains(p.Id) && p.Categoria != null && p.Categoria != "")
+                .OrderBy(p => p.Nome)
+                .ToListAsync(ct);
+            var cursosDoAluno = new List<Projeto>();
+            foreach (var p in cursos)
+            {
+                var vinculo = await _db.AlunoProjetos.AsNoTracking()
+                    .AnyAsync(ap => ap.AlunoId == alunoId && ap.ProjetoId == p.Id && ap.Ativo, ct);
+                if (!vinculo)
+                {
+                    vinculo = await _db.Matriculas.AsNoTracking()
+                        .AnyAsync(m => m.AlunoId == alunoId && m.Ativo &&
+                                       _db.Classes.Any(c => c.Id == m.ClasseId && c.ProjetoId == p.Id && c.Ativo), ct);
+                }
+                if (vinculo) cursosDoAluno.Add(p);
+            }
+
+            var tiposDisponiveis = await _db.DossieTipos.AsNoTracking()
+                .Where(t => t.Ativo && t.Disponivel)
+                .OrderBy(t => t.Ordem).ThenBy(t => t.Nome)
+                .ToListAsync(ct);
             var dossies = await _db.DossieVocais.AsNoTracking()
                 .Where(d => d.AlunoId == alunoId && d.Ativo)
-                .Select(d => new { d.Id, d.ProjetoId })
+                .Select(d => new { d.Id, d.ProjetoId, d.DossieTipoId })
                 .ToListAsync(ct);
+
+            var opcoes = new List<DossieOpcaoDto>();
+            foreach (var tipo in tiposDisponiveis)
+            {
+                foreach (var p in cursosDoAluno)
+                {
+                    if (!CategoriaDe(p).Equals(tipo.CategoriaCurso, StringComparison.OrdinalIgnoreCase)) continue;
+                    var existente = dossies.FirstOrDefault(d =>
+                        d.ProjetoId == p.Id &&
+                        (d.DossieTipoId == tipo.Id || d.DossieTipoId == null));
+                    opcoes.Add(new DossieOpcaoDto
+                    {
+                        DossieTipoId = tipo.Id,
+                        TipoCodigo = tipo.Codigo,
+                        TipoNome = tipo.Nome,
+                        TituloDocumento = tipo.TituloDocumento,
+                        ProjetoId = p.Id,
+                        ProjetoNome = p.Nome,
+                        ProjetoCategoria = CategoriaDe(p),
+                        DossieId = existente?.Id
+                    });
+                }
+            }
+
+            var cursoCanto = opcoes.Where(o => o.TipoCodigo == DossieVocalModelo.CodigoVocal)
+                .Select(o => new DossieCursoCantoDto
+                {
+                    ProjetoId = o.ProjetoId, ProjetoNome = o.ProjetoNome,
+                    Categoria = o.ProjetoCategoria, DossieId = o.DossieId
+                }).ToList();
 
             return new DossieAlunoDisponibilidadeDto
             {
                 AlunoId = aluno.Id,
                 AlunoNome = aluno.Nome,
-                DossieLiberado = cursosCanto.Count > 0,
-                CursosCanto = cursosCanto.Select(c => new DossieCursoCantoDto
-                {
-                    ProjetoId = c.Id,
-                    ProjetoNome = c.Nome,
-                    Categoria = c.Categoria,
-                    DossieId = dossies.FirstOrDefault(d => d.ProjetoId == c.Id)?.Id
-                }).ToList()
+                DossieLiberado = opcoes.Count > 0,
+                Opcoes = opcoes,
+                CursosCanto = cursoCanto
             };
         }
 
@@ -337,6 +519,9 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
             var aluno = await _db.Usuarios.AsNoTracking().FirstOrDefaultAsync(u => u.Id == dossie.AlunoId, ct);
             var projeto = await _db.Projetos.AsNoTracking().FirstOrDefaultAsync(p => p.Id == dossie.ProjetoId, ct);
+            var tipo = await _db.DossieTipos.AsNoTracking().FirstOrDefaultAsync(t =>
+                (dossie.DossieTipoId != null && t.Id == dossie.DossieTipoId) ||
+                (dossie.DossieTipoId == null && t.Codigo == DossieVocalModelo.CodigoVocal), ct);
             var respostas = await _db.DossieVocalRespostas.AsNoTracking()
                 .Where(r => r.AlunoId == dossie.AlunoId && r.Valor != null && r.Valor != "")
                 .Select(r => new DossieRespostaDto
@@ -365,6 +550,10 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 ProjetoId = dossie.ProjetoId,
                 ProjetoNome = projeto?.Nome ?? string.Empty,
                 ProjetoCategoria = projeto?.Categoria,
+                DossieTipoId = tipo?.Id ?? dossie.DossieTipoId,
+                TipoCodigo = tipo?.Codigo ?? DossieVocalModelo.CodigoVocal,
+                TipoNome = tipo?.Nome ?? DossieVocalModelo.NomeVocal,
+                TituloDocumento = tipo?.TituloDocumento,
                 PodeEditar = true,
                 Nome = dossie.Nome,
                 Idade = dossie.Idade,
@@ -411,17 +600,38 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 ?? throw new KeyNotFoundException($"Curso {dto.ProjetoId} nao encontrado.");
             await GarantirAcessoAoCursoAsync(projeto.Id, escopo, ct);
 
-            // RN81: so curso de CANTO libera a dossie.
-            if (!EhCursoDeCanto(projeto))
+            // RN81: o CURSO precisa ter a categoria do TIPO escolhido.
+            // Tipo nulo = o tipo disponivel da categoria do curso (VOCAL para
+            // curso de canto).
+            var categoria = CategoriaDe(projeto);
+            var tipoDoCurso = await _db.DossieTipos.AsNoTracking()
+                .Where(t => t.Ativo && t.Disponivel && t.CategoriaCurso.ToLower() == categoria.ToLower())
+                .OrderBy(t => t.Ordem).FirstOrDefaultAsync(ct);
+            if (tipoDoCurso is null)
                 throw new ArgumentException(
-                    "O dossie vocal so e liberado para cursos de canto (categoria 'Canto'). " +
-                    "Ajuste a categoria do curso para usar o dossie.");
+                    $"O curso '{projeto.Nome}' (categoria '{categoria}') nao libera nenhum tipo de dossie. " +
+                    "Ajuste a categoria do curso para uma das que tem tipo de dossie disponivel (hoje: Canto).");
+
+            var tipo = tipoDoCurso;
+            if (dto.DossieTipoId.HasValue)
+            {
+                tipo = await _db.DossieTipos.AsNoTracking()
+                           .FirstOrDefaultAsync(t => t.Id == dto.DossieTipoId.Value && t.Ativo, ct)
+                       ?? throw new KeyNotFoundException($"Tipo de dossie {dto.DossieTipoId} nao encontrado.");
+                if (!tipo.Disponivel)
+                    throw new InvalidOperationException($"O tipo de dossie '{tipo.Nome}' ainda nao tem formulario proprio.");
+                if (!tipo.CategoriaCurso.Equals(categoria, StringComparison.OrdinalIgnoreCase))
+                    throw new ArgumentException(
+                        $"O tipo de dossie '{tipo.Nome}' nao e liberado para o curso '{projeto.Nome}' " +
+                        $"(categoria '{categoria}', o tipo exige '{tipo.CategoriaCurso}').");
+            }
 
             await GarantirAlunoNoCursoAsync(aluno.Id, projeto.Id, ct);
 
-            // Um dossie ativo por (aluno, curso); o reenvio devolve o existente.
+            // Um dossie ativo por (aluno, curso, tipo); o reenvio devolve o existente.
             var existente = await _db.DossieVocais.AsNoTracking()
-                .FirstOrDefaultAsync(d => d.Ativo && d.AlunoId == aluno.Id && d.ProjetoId == projeto.Id, ct);
+                .FirstOrDefaultAsync(d => d.Ativo && d.AlunoId == aluno.Id && d.ProjetoId == projeto.Id &&
+                                          (d.DossieTipoId == tipo.Id || d.DossieTipoId == null), ct);
             if (existente is not null)
                 return await ObterAsync(existente.Id, escopo, ct);
 
@@ -429,6 +639,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             {
                 AlunoId = aluno.Id,
                 ProjetoId = projeto.Id,
+                DossieTipoId = tipo.Id,
                 Nome = aluno.Nome,
                 CriadoPorId = escopo.UsuarioId,
                 DataAvaliacao = DateTime.UtcNow.Date
@@ -668,47 +879,26 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             if (matricula) return;
 
             throw new UnauthorizedAccessException(
-                "O aluno nao esta vinculado a este curso. Matricule o aluno no curso de canto para criar a dossie.");
+                "O aluno nao esta vinculado a este curso. Matricule o aluno no curso para criar a dossie.");
         }
 
-        /// <summary>Curso de canto = categoria "Canto" (sem caixa).</summary>
-        private static bool EhCursoDeCanto(Projeto p) =>
-            !string.IsNullOrWhiteSpace(p.Categoria) &&
-            p.Categoria.Trim().Equals(CategoriaCanto, StringComparison.OrdinalIgnoreCase);
-
-        /// <summary>
-        /// Cursos visiveis ao gestor que sao de CANTO (RN81), onde o aluno tem
-        /// vinculo ativo (vinculo por curso ou matricula em turma do curso).
-        /// </summary>
-        private async Task<List<DossieProjetoMini>> CursosDeCantoDoAlunoAsync(Guid alunoId, EscopoUsuario escopo, CancellationToken ct)
-        {
-            var visiveis = Escopo.ProjetosVisiveis(_db, escopo);
-            var canto = await _db.Projetos.AsNoTracking()
-                .Where(p => visiveis.Contains(p.Id) && p.Categoria != null &&
-                            p.Categoria.ToLower() == CategoriaCanto.ToLower())
-                .OrderBy(p => p.Nome)
-                .ToListAsync(ct);
-
-            var result = new List<DossieProjetoMini>();
-            foreach (var p in canto)
-            {
-                var vinculo = await _db.AlunoProjetos.AsNoTracking()
-                    .AnyAsync(ap => ap.AlunoId == alunoId && ap.ProjetoId == p.Id && ap.Ativo, ct);
-                if (!vinculo)
-                {
-                    vinculo = await _db.Matriculas.AsNoTracking()
-                        .AnyAsync(m => m.AlunoId == alunoId && m.Ativo &&
-                                       _db.Classes.Any(c => c.Id == m.ClasseId && c.ProjetoId == p.Id && c.Ativo), ct);
-                }
-                if (vinculo)
-                    result.Add(new DossieProjetoMini(p.Id, p.Nome, p.Categoria));
-            }
-            return result;
-        }
-
-        private sealed record DossieProjetoMini(Guid Id, string Nome, string? Categoria);
+        /// <summary>Categoria normalizada do curso ("" se o curso nao tem categoria).</summary>
+        private static string CategoriaDe(Projeto p) => NormalizarCategoriaCurso(p.Categoria);
 
         // ---- mapeadores ----
+
+        private static DossieTipoDto Mapear(DossieTipo t) => new()
+        {
+            Id = t.Id, Codigo = t.Codigo, Nome = t.Nome, TituloDocumento = t.TituloDocumento,
+            Descricao = t.Descricao, CategoriaCurso = t.CategoriaCurso,
+            Disponivel = t.Disponivel, Ordem = t.Ordem, Ativo = t.Ativo
+        };
+
+        private static string NormalizarCodigo(string? codigo) =>
+            (codigo ?? string.Empty).Trim().ToUpperInvariant().Replace(" ", "_");
+
+        private static string NormalizarCategoriaCurso(string? categoria) =>
+            (categoria ?? string.Empty).Trim();
 
         private static DossieSecaoDto Mapear(DossieVocalSecao s) => new()
         {

@@ -8,10 +8,12 @@ import {
   DossieAlunoDisponibilidade,
   DossieCatalogo,
   DossieItem,
+  DossieOpcao,
   DossieRespostaPayload,
   DossieResumo,
   DossieSecao,
   DossieSessao,
+  DossieTipo,
   DossieTipoSecao,
   DossieVocal,
   DossieVocalPayload,
@@ -47,8 +49,8 @@ type Modo = 'escala' | 'medidas' | 'registros';
     <div class="stack dossie-pagina">
       <header class="between no-print">
         <div>
-          <h1>Dossie vocal</h1>
-          <p class="muted">Acompanhamento e evolucao vocal do aluno. Documento interno: o aluno nao visualiza.</p>
+          <h1>Dossie</h1>
+          <p class="muted">Formularios de acompanhamento do aluno. Documento interno: o aluno nao visualiza.</p>
         </div>
         <button class="btn btn-primary" type="button" (click)="abrirNovo()">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -69,7 +71,7 @@ type Modo = 'escala' | 'medidas' | 'registros';
         } @else if (dossies().length === 0) {
           <div class="vazio">
             <strong>Nenhum dossie</strong>
-            Clique em <b>Novo dossie</b> e escolha um aluno vinculado a um curso de canto.
+            Clique em <b>Novo dossie</b> e escolha um aluno. As opcoes de dossie aparecem conforme os cursos dele.
           </div>
         } @else {
           <div class="grid">
@@ -81,7 +83,7 @@ type Modo = 'escala' | 'medidas' | 'registros';
                     <h3>{{ d.alunoNome }}</h3>
                     <span class="muted small">{{ d.projetoNome }}</span>
                   </div>
-                  <span class="badge badge-brand">Dossie</span>
+                  <span class="badge badge-brand">{{ d.tipoNome || 'Dossie' }}</span>
                 </div>
                 <div class="row wrap small muted dossie-meta">
                   @if (d.classificacaoVocal) { <span>Classificacao: {{ d.classificacaoVocal }}</span> }
@@ -177,7 +179,7 @@ type Modo = 'escala' | 'medidas' | 'registros';
           <!-- DOCUMENTO (IMPRESSAO) -->
           <article class="doc">
             <header class="doc-topo">
-              <h2 class="doc-titulo">Ficha de acompanhamento e evolucao vocal</h2>
+              <h2 class="doc-titulo">{{ d.tituloDocumento || 'Ficha de acompanhamento' }}</h2>
               <p class="doc-sub">Class Room Intelligence · {{ d.projetoNome }}</p>
               <p class="muted small">{{ d.alunoNome }} · {{ d.alunoEmail }}</p>
             </header>
@@ -386,7 +388,7 @@ type Modo = 'escala' | 'medidas' | 'registros';
           <h2 id="titulo-novo-dossie" style="margin:0">Novo dossie</h2>
           <button class="btn btn-ghost btn-sm" type="button" (click)="fecharNovo()" aria-label="Fechar">✕</button>
         </div>
-        <p class="muted small">Escolha o aluno. O dossie so e liberado para alunos vinculados a um curso de canto.</p>
+        <p class="muted small">Escolha o aluno e, conforme os cursos em que ele esta, o tipo de dossie disponivel.</p>
 
         <div class="field">
           <label for="aluno-novo">Aluno</label>
@@ -397,25 +399,39 @@ type Modo = 'escala' | 'medidas' | 'registros';
         </div>
 
         @if (disponibilidade(); as disp) {
-          @if (!disp.dossieLiberado) {
+          @if (disp.opcoes.length === 0) {
             <div class="alert alert-info" role="status">
-              <span>Este aluno nao esta em nenhum curso de canto. A dossie so e liberada para cursos com categoria <b>Canto</b>.</span>
+              <span>Este aluno nao esta em nenhum curso que libere um dossie (hoje: cursos de canto).</span>
             </div>
           } @else {
             <div class="field">
-              <label for="curso-novo">Curso de canto</label>
-              <select id="curso-novo" class="select" [ngModel]="projetoSelecionado()" (ngModelChange)="projetoSelecionado.set($event)">
-                @for (c of disp.cursosCanto; track c.projetoId) {
-                  <option [ngValue]="c.projetoId">{{ c.projetoNome }}{{ c.dossieId ? ' (dossie existente)' : '' }}</option>
+              <label id="rotulo-tipo-novo">Tipo de dossie disponivel para o aluno</label>
+              <div class="opcoes-dossie" role="radiogroup" aria-labelledby="rotulo-tipo-novo">
+                @for (o of disp.opcoes; track o.dossieTipoId + '|' + o.projetoId; let i = $index) {
+                  <label class="opcao-dossie" [class.marcada]="i === opcaoSelecionada()">
+                    <input type="radio" name="tipo-dossie" [checked]="i === opcaoSelecionada()" (change)="escolherOpcao(i)" />
+                    <span>
+                      <strong>{{ o.tipoNome }}</strong>
+                      <small class="muted">{{ o.projetoNome }} ({{ o.projetoCategoria }})</small>
+                      @if (o.dossieId) { <small class="badge badge-ok">ja existe</small> }
+                    </span>
+                  </label>
                 }
-              </select>
+              </div>
+              <p class="muted small" style="margin:.35rem 0 0">
+                @if (disp.opcoes.length === 1) {
+                  Unico dossie disponivel para este aluno.
+                } @else {
+                  Escolha um dos dossies disponiveis.
+                }
+              </p>
             </div>
           }
         }
 
         <div class="row" style="justify-content:flex-end;margin-top:1rem">
           <button class="btn btn-ghost btn-sm" type="button" (click)="fecharNovo()">Cancelar</button>
-          <button class="btn btn-primary btn-sm" type="button" (click)="criarDossie()" [disabled]="!alunoSelecionado() || !projetoSelecionado() || criando()">
+          <button class="btn btn-primary btn-sm" type="button" (click)="criarDossie()" [disabled]="!opcaoSelecionadaValida() || criando()">
             {{ criando() ? 'Criando...' : 'Criar dossie' }}
           </button>
         </div>
@@ -476,10 +492,20 @@ type Modo = 'escala' | 'medidas' | 'registros';
     .overlay { position: fixed; inset: 0; background: rgba(15,23,42,.35); z-index: 40; }
     .modal {
       position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      width: min(480px, 94vw); background: var(--surface); border-radius: var(--r-lg);
+      width: min(520px, 94vw); max-height: 90vh; overflow-y: auto;
+      background: var(--surface); border-radius: var(--r-lg);
       padding: 1.25rem; z-index: 50; box-shadow: var(--shadow-lg);
       display: flex; flex-direction: column; gap: .6rem;
     }
+    .opcoes-dossie { display: flex; flex-direction: column; gap: .4rem; }
+    .opcao-dossie {
+      display: flex; align-items: flex-start; gap: .55rem; padding: .55rem .7rem;
+      border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer;
+    }
+    .opcao-dossie input { margin-top: .15rem; }
+    .opcao-dossie span { display: flex; flex-direction: column; gap: .1rem; }
+    .opcao-dossie small { font-size: .74rem; }
+    .opcao-dossie.marcada { border-color: var(--brand); background: var(--brand-soft); }
 
     /* ---------- Impressao / PDF ---------- */
     @media print {
@@ -524,8 +550,25 @@ export class DossiesComponent {
   readonly alunos = signal<{ id: Guid; nome: string }[]>([]);
   readonly alunoSelecionado = signal<Guid | null>(null);
   readonly disponibilidade = signal<DossieAlunoDisponibilidade | null>(null);
-  readonly projetoSelecionado = signal<Guid | null>(null);
+  readonly tipos = signal<DossieTipo[]>([]);
+  /** Indice da opcao (tipo x curso) escolhida no modal. */
+  readonly opcaoSelecionada = signal(-1);
   readonly criando = signal(false);
+
+  /** Opcoes exibidas: tipo de dossie x curso do aluno, apenas os tipos disponiveis. */
+  readonly opcoesNovo = computed<DossieOpcao[]>(() => {
+    const disp = this.disponibilidade();
+    if (!disp) return [];
+    const disponiveis = new Set(this.tipos().filter((t) => t.disponivel).map((t) => t.id));
+    return disp.opcoes.filter((o) => disponiveis.has(o.dossieTipoId));
+  });
+
+  readonly opcaoAtual = computed<DossieOpcao | null>(() => {
+    const i = this.opcaoSelecionada();
+    return i >= 0 ? (this.opcoesNovo()[i] ?? null) : null;
+  });
+
+  readonly opcaoSelecionadaValida = computed(() => this.opcaoAtual() !== null && !!this.alunoSelecionado());
 
   // grade em memoria: chave "secaoId|itemId|conjuntoId" -> valor
   private readonly celulas = signal<Record<string, string>>({});
@@ -548,6 +591,7 @@ export class DossiesComponent {
   readonly sessoes = signal<DossieSessao[]>([]);
 
   constructor() {
+    this.carregarTipos();
     this.carregarCatalogo();
     this.carregarLista();
     this.lerQueryAbrir();
@@ -570,7 +614,7 @@ export class DossiesComponent {
   private abrirPeloAluno(alunoId: Guid): void {
     this.api.obterDossieDoAluno(alunoId).subscribe({
       next: (disp) => {
-        const existente = disp.cursosCanto.find((c) => c.dossieId)?.dossieId;
+        const existente = disp.opcoes.find((o) => o.dossieId)?.dossieId;
         if (existente) { this.abrir(existente); return; }
         this.abrirNovo();
         this.escolherAlunoNovo(alunoId);
@@ -580,6 +624,13 @@ export class DossiesComponent {
   }
 
   // ---------------- carregamento ----------------
+
+  carregarTipos(): void {
+    this.api.listarTiposDossie().subscribe({
+      next: (t) => this.tipos.set(t),
+      error: () => { /* a lista de tipos e usada no modal; o catalogo segue */ },
+    });
+  }
 
   carregarCatalogo(): void {
     this.api.obterCatalogoDossie().subscribe({
@@ -876,9 +927,13 @@ export class DossiesComponent {
     this.novoAberto.set(true);
     this.alunoSelecionado.set(null);
     this.disponibilidade.set(null);
-    this.projetoSelecionado.set(null);
-    this.api.listarAlunos().subscribe({
-      next: (a) => this.alunos.set(a.map((x) => ({ id: x.id, nome: x.nome }))),
+    this.opcaoSelecionada.set(-1);
+    this.carregarTipos();
+    // A lista do modal "Novo dossie" vem da ADMINISTRACAO de usuarios (todos os
+    // alunos), e nao de /api/alunos, que so lista quem esta em turma: o aluno
+    // pode estar vinculado ao curso (AlunoProjetos) antes de existir turma.
+    this.api.listarUsuarios('ALUNO').subscribe({
+      next: (us) => this.alunos.set(us.map((x) => ({ id: x.id, nome: x.nome }))),
       error: (e) => this.erro.set(mensagemErro(e)),
     });
   }
@@ -890,23 +945,29 @@ export class DossiesComponent {
   escolherAlunoNovo(id: Guid | null): void {
     this.alunoSelecionado.set(id);
     this.disponibilidade.set(null);
-    this.projetoSelecionado.set(null);
+    this.opcaoSelecionada.set(-1);
     if (!id) return;
     this.api.obterDossieDoAluno(id).subscribe({
       next: (disp) => {
         this.disponibilidade.set(disp);
-        if (disp.cursosCanto.length > 0) this.projetoSelecionado.set(disp.cursosCanto[0].projetoId);
+        // Se o aluno so tem UM dossie disponivel, ele ja vem selecionado.
+        // Se tem mais de um (ex.: canto e teclado), o gestor escolhe.
+        this.opcaoSelecionada.set(this.opcoesNovo().length === 1 ? 0 : -1);
       },
       error: (e) => this.erro.set(mensagemErro(e)),
     });
   }
 
+  escolherOpcao(indice: number): void {
+    this.opcaoSelecionada.set(indice);
+  }
+
   criarDossie(): void {
     const alunoId = this.alunoSelecionado();
-    const projetoId = this.projetoSelecionado();
-    if (!alunoId || !projetoId) return;
+    const opcao = this.opcaoAtual();
+    if (!alunoId || !opcao) return;
     this.criando.set(true);
-    this.api.criarDossie(alunoId, projetoId).subscribe({
+    this.api.criarDossie(alunoId, opcao.projetoId, opcao.dossieTipoId).subscribe({
       next: (d) => {
         this.criando.set(false);
         this.novoAberto.set(false);

@@ -36,6 +36,7 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
         public DbSet<AlunoComentario> AlunoComentarios => Set<AlunoComentario>();
 
         /// <summary>Dossie vocal (CRI-012): secoes/itens/conjuntos dinamicos e respostas.</summary>
+        public DbSet<DossieTipo> DossieTipos => Set<DossieTipo>();
         public DbSet<DossieVocal> DossieVocais => Set<DossieVocal>();
         public DbSet<DossieVocalSecao> DossieVocalSecoes => Set<DossieVocalSecao>();
         public DbSet<DossieVocalItem> DossieVocalItens => Set<DossieVocalItem>();
@@ -255,6 +256,16 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
             });
 
             // -------------------------------------------------------------
+            // TIPOS DE DOSSIE (CRI-012) -- menu "Dossie" generico
+            // -------------------------------------------------------------
+            modelBuilder.Entity<DossieTipo>(e =>
+            {
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                e.HasIndex(x => x.Codigo).IsUnique();
+                e.HasIndex(x => x.Ordem);
+            });
+
+            // -------------------------------------------------------------
             // DOSSIE VOCAL (CRI-012) -- conteudo DINAMICO
             // -------------------------------------------------------------
             modelBuilder.Entity<DossieVocal>(e =>
@@ -266,6 +277,10 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
                     .WithMany()
                     .HasForeignKey(x => x.ProjetoId)
                     .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.Tipo)
+                    .WithMany()
+                    .HasForeignKey(x => x.DossieTipoId)
+                    .OnDelete(DeleteBehavior.Restrict);
                 e.HasOne<Usuario>()
                     .WithMany()
                     .HasForeignKey(x => x.AlunoId)
@@ -275,13 +290,21 @@ namespace ClassRoomIntelligence.Infrastructure.Persistence
             modelBuilder.Entity<DossieVocalSecao>(e =>
             {
                 e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
-                e.HasIndex(x => x.Nome).IsUnique();
+                // O nome e unico DENTRO do tipo: tipos distintos podem ter uma
+                // secao com o mesmo nome sem conflito.
+                e.HasIndex(x => new { x.DossieTipoId, x.Nome }).IsUnique()
+                    .HasFilter("[DossieTipoId] IS NOT NULL");
                 e.HasIndex(x => x.Ordem);
+                e.HasOne(x => x.DossieTipo)
+                    .WithMany()
+                    .HasForeignKey(x => x.DossieTipoId)
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
             modelBuilder.Entity<DossieVocalItem>(e =>
             {
                 e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+                // O nome e unico DENTRO da secao (mesma secao do tipo).
                 e.HasIndex(x => new { x.SecaoId, x.Nome }).IsUnique();
                 e.HasOne(x => x.Secao)
                     .WithMany(x => x.Itens)

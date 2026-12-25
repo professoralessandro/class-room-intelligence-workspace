@@ -30,13 +30,43 @@ namespace ClassRoomIntelligence.Api.Controllers
         public DossiesVocaisController(IDossieVocalService service) => _service = service;
 
         // =====================================================================
+        // TIPOS DE DOSSIE (o menu "Dossie" e generico; hoje so VOCAL)
+        // =====================================================================
+
+        /// <summary>Tipos ativos; <c>?disponiveis=true</c> = so os que tem formulario.</summary>
+        [HttpGet("tipos")]
+        public async Task<ActionResult<IReadOnlyList<DossieTipoDto>>> Tipos(
+            [FromQuery] bool somenteDisponiveis, CancellationToken ct)
+            => Ok(await _service.TiposAsync(somenteDisponiveis, Escopo, ct));
+
+        [HttpPost("tipos")]
+        public async Task<ActionResult<DossieTipoDto>> CriarTipo([FromBody] DossieTipoRequestDto dto, CancellationToken ct)
+            => Ok(await _service.CriarTipoAsync(dto, Escopo, ct));
+
+        [HttpPut("tipos/{id:guid}")]
+        public async Task<ActionResult<DossieTipoDto>> AtualizarTipo(Guid id, [FromBody] DossieTipoRequestDto dto, CancellationToken ct)
+            => Ok(await _service.AtualizarTipoAsync(id, dto, Escopo, ct));
+
+        [HttpDelete("tipos/{id:guid}")]
+        public async Task<IActionResult> RemoverTipo(Guid id, CancellationToken ct)
+        {
+            await _service.RemoverTipoAsync(id, Escopo, ct);
+            return NoContent();
+        }
+
+        // =====================================================================
         // CATALOGO DINAMICO
         // =====================================================================
 
-        /// <summary>Secoes, parametros, conjuntos (colunas) e listas de apoio.</summary>
+        /// <summary>
+        /// Secoes, parametros, conjuntos (colunas) e listas de apoio do tipo de
+        /// dossie. Sem filtro = tipo VOCAL; <c>?categoriaCurso=Canto</c> resolve
+        /// pelo curso.
+        /// </summary>
         [HttpGet("catalogo")]
-        public async Task<ActionResult<DossieCatalogoDto>> Catalogo(CancellationToken ct)
-            => Ok(await _service.CatalogoAsync(Escopo, ct));
+        public async Task<ActionResult<DossieCatalogoDto>> Catalogo(
+            [FromQuery] Guid? dossieTipoId, [FromQuery] string? categoriaCurso, CancellationToken ct)
+            => Ok(await _service.CatalogoAsync(Escopo, dossieTipoId, categoriaCurso, ct));
 
         [HttpPost("catalogo/secoes")]
         public async Task<ActionResult<DossieSecaoDto>> CriarSecao([FromBody] DossieSecaoRequestDto dto, CancellationToken ct)

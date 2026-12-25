@@ -393,6 +393,60 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.ToTable("Classes", "ESCOLA");
                 });
 
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieTipo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("CategoriaCurso")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DataCadastro")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("Descricao")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("Disponivel")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TituloDocumento")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique();
+
+                    b.HasIndex("Ordem");
+
+                    b.ToTable("DossieTipos", "ESCOLA");
+                });
+
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocal", b =>
                 {
                     b.Property<Guid>("Id")
@@ -448,6 +502,9 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.Property<string>("DificuldadeRelatada")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid?>("DossieTipoId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("EstiloMusical")
                         .HasMaxLength(200)
@@ -509,6 +566,8 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DossieTipoId");
 
                     b.HasIndex("ProjetoId", "AlunoId");
 
@@ -670,6 +729,9 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<Guid?>("DossieTipoId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -689,10 +751,11 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Nome")
-                        .IsUnique();
-
                     b.HasIndex("Ordem");
+
+                    b.HasIndex("DossieTipoId", "Nome")
+                        .IsUnique()
+                        .HasFilter("[DossieTipoId] IS NOT NULL");
 
                     b.ToTable("DossieVocalSecoes", "ESCOLA");
                 });
@@ -1370,6 +1433,11 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieTipo", "Tipo")
+                        .WithMany()
+                        .HasForeignKey("DossieTipoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.Projeto", "Projeto")
                         .WithMany()
                         .HasForeignKey("ProjetoId")
@@ -1377,6 +1445,8 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Projeto");
+
+                    b.Navigation("Tipo");
                 });
 
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocalItem", b =>
@@ -1406,6 +1476,16 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ItemId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocalSecao", b =>
+                {
+                    b.HasOne("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieTipo", "DossieTipo")
+                        .WithMany()
+                        .HasForeignKey("DossieTipoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("DossieTipo");
                 });
 
             modelBuilder.Entity("ClassRoomIntelligence.Domain.Entities.ClassRoom.DossieVocalSessao", b =>

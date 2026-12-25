@@ -32,9 +32,17 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         [Required]
         public Guid AlunoId { get; set; }
 
-        /// <summary>Curso (Projeto) de canto que liberou a dossie.</summary>
+        /// <summary>Curso (Projeto) que liberou a dossie.</summary>
         [Required]
         public Guid ProjetoId { get; set; }
+
+        /// <summary>
+        /// TIPO da dossie (<see cref="DossieTipo"/>). Nulo em linhas antigas =
+        /// VOCAL (retrocompativel). O tipo e o que libera o curso certo: hoje so
+        /// VOCAL -> categoria Canto, mas o formulario e generico (pode ganhar
+        /// TECLADO, etc.).
+        /// </summary>
+        public Guid? DossieTipoId { get; set; }
 
         /// <summary>Nome do cantor (pre-preenchido do cadastro; editavel).</summary>
         [MaxLength(150)]
@@ -114,8 +122,53 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         public bool Ativo { get; set; } = true;
 
         public Projeto? Projeto { get; set; }
+        public DossieTipo? Tipo { get; set; }
         public ICollection<DossieVocalResposta> Respostas { get; set; } = new List<DossieVocalResposta>();
         public ICollection<DossieVocalSessao> Sessoes { get; set; } = new List<DossieVocalSessao>();
+    }
+
+    /// <summary>
+    /// TIPO de dossie (CRI-012). O menu "Dossie" e GENERICO: hoje so existe o
+    /// VOCAL (Ficha de Evolucao Vocal), mas o sistema e feito para ganhar outros
+    /// (ex.: TECLADO). Um tipo diz QUAIS cursos o liberam (<see cref="CategoriaCurso"/>
+    /// = categoria do curso) e quando ele ainda nao tem formulario proprio
+    /// (<see cref="Disponivel"/> = false) ele e cadastrado mas NUNCA aparece na
+    /// escolha do "Novo dossie".
+    ///
+    /// A linha e editavel (o gestor pode desativar/renomear); a semente do
+    /// VOCAL e garantida no start (semeadura idempotente).
+    /// </summary>
+    [Table("DossieTipos", Schema = "ESCOLA")]
+    public sealed class DossieTipo : BaseEntity
+    {
+        /// <summary>CODIGO estavel (ex.: VOCAL, TECLADO) -- chave de negocio.</summary>
+        [Required, MaxLength(40)]
+        public string Codigo { get; set; } = string.Empty;
+
+        [Required, MaxLength(120)]
+        public string Nome { get; set; } = string.Empty;
+
+        /// <summary>Titulo do documento (ex.: "Ficha de acompanhamento e evolucao vocal").</summary>
+        [MaxLength(200)]
+        public string? TituloDocumento { get; set; }
+
+        [MaxLength(300)]
+        public string? Descricao { get; set; }
+
+        /// <summary>Categoria do curso que libera este tipo (ex.: "Canto"; "Teclado").</summary>
+        [Required, MaxLength(60)]
+        public string CategoriaCurso { get; set; } = string.Empty;
+
+        /// <summary>
+        /// False = tipo cadastrado mas SEM formulario proprio ainda: nao aparece
+        /// na escolha do "Novo dossie". Permite planejar os proximos tipos sem
+        /// prometer um dossie que nao existe.
+        /// </summary>
+        public bool Disponivel { get; set; } = true;
+
+        public int Ordem { get; set; }
+
+        public bool Ativo { get; set; } = true;
     }
 
     /// <summary>
@@ -126,6 +179,14 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
     [Table("DossieVocalSecoes", Schema = "ESCOLA")]
     public sealed class DossieVocalSecao : BaseEntity
     {
+        /// <summary>
+        /// Tipo de dossie dono da secao. Nulo = VOCAL (linhas antigas); o
+        /// seeder preenche o id do VOCAL nas linhas nulas. Cada tipo tem o SEU
+        /// formulario: um tipo novo (ex.: TECLADO) nasce com secoes proprias e
+        /// nao herda as secoes do vocal.
+        /// </summary>
+        public Guid? DossieTipoId { get; set; }
+
         [Required, MaxLength(150)]
         public string Nome { get; set; } = string.Empty;
 
@@ -151,6 +212,7 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
 
         public bool Ativo { get; set; } = true;
 
+        public DossieTipo? DossieTipo { get; set; }
         public ICollection<DossieVocalItem> Itens { get; set; } = new List<DossieVocalItem>();
     }
 
@@ -268,6 +330,13 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
     /// </summary>
     public static class DossieVocalModelo
     {
+        /// <summary>Codigo do dossie vocal (unico tipo disponivel hoje).</summary>
+        public const string CodigoVocal = "VOCAL";
+        public const string NomeVocal = "Dossie vocal";
+
+        /// <summary>Categoria do curso que libera o dossie vocal.</summary>
+        public const string CategoriaCanto = "Canto";
+
         public const string EscalaPedagogica =
             "Escala pedagogica: 1 = muita dificuldade; 2 = dificuldade moderada; 3 = em desenvolvimento; " +
             "4 = bom desempenho; 5 = desempenho consolidado. N/A = nao avaliado.";

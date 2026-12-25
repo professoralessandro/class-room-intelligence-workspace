@@ -1,4 +1,4 @@
-#region REFERENCES
+﻿#region REFERENCES
 using ClassRoomIntelligence.Application.Dtos;
 using ClassRoomIntelligence.Application.Interfaces;
 using ClassRoomIntelligence.Domain.Entities.ClassRoom;
@@ -66,6 +66,23 @@ namespace ClassRoomIntelligence.Tests
                 ProjetoId = canto.Id,
                 ProfessorDoCantoId = c.ProfessorId
             };
+        }
+
+        /// <summary>Curso de TECLADO do mesmo professor, com o mesmo aluno vinculado.</summary>
+        private static async Task<Guid> CriarTecladoAsync(ClassRoomDbContext db, CantoCenario cc)
+        {
+            var teclado = new Projeto
+            {
+                Nome = $"Teclado {Guid.NewGuid():N}",
+                ProfessorId = cc.ProfessorDoCantoId,
+                Categoria = "Teclado",
+                Ativo = true
+            };
+            db.Projetos.Add(teclado);
+            await db.SaveChangesAsync();
+            db.AlunoProjetos.Add(new AlunoProjeto { ProjetoId = teclado.Id, AlunoId = cc.AlunoId, Ativo = true });
+            await db.SaveChangesAsync();
+            return teclado.Id;
         }
 
         // =====================================================================
@@ -504,6 +521,150 @@ namespace ClassRoomIntelligence.Tests
             Assert.False(linha!.Ativo);                  // RN84/RN10: nao apaga
 
             await Assert.ThrowsAsync<KeyNotFoundException>(() => service.ObterAsync(dossie.Id, cc.EscopoProfessorDoCanto));
+        }
+
+        // =====================================================================
+        // TIPOS DE DOSSIE (CRI-012) -- o menu "Dossie" e generico
+        // =====================================================================
+
+        [Fact]
+        public async Task Tipos_trazem_o_vocal_disponivel_e_so_os_disponiveis_quando_filtrado()
+        {
+            await using var db = _banco.NovoContexto();
+            var c = await Cenario.CriarAsync(db);
+            var service = new DossieVocalService(db);
+
+            // Primeiro acesso semeia o VOCAL.
+            var todos = await service.TiposAsync(false, c.EscopoProfessor);
+            var vocal = todos.Single(t => t.Codigo == DossieVocalModelo.CodigoVocal);
+            Assert.True(vocal.Disponivel);
+            Assert.Equal("Canto", vocal.CategoriaCurso);
+
+            // Tipo cadastrado SEM formulario proprio aparece na administracao,
+            // mas NAO na escolha do "Novo dossie". Codigo unico: o banco e
+            // compartilhado entre os testes da classe.
+            var codigo = $"TECLADO_{Guid.NewGuid():N}";
+            var tipo = await service.CriarTipoAsync(new DossieTipoRequestDto
+            {
+                Codigo = codigo, Nome = "Dossie de teclado", CategoriaCurso = "Teclado", Disponivel = false
+            }, c.EscopoProfessor);
+
+            var disponiveis = await service.TiposAsync(true, c.EscopoProfessor);
+            Assert.Contains(disponiveis, t => t.Codigo == "VOCAL");
+            Assert.DoesNotContain(disponiveis, t => t.Id == tipo.Id);
+            Assert.Contains(await service.TiposAsync(false, c.EscopoProfessor), t => t.Id == tipo.Id);
+        }
+
+        [Fact]
+        public async Task Aluno_com_um_curso_de_canto_tem_uma_unica_opcao_de_dossie()
+        {
+            await using var db = _banco.NovoContexto();
+            var cc = await CriarCantoAsync(db);
+            var service = new DossieVocalService(db);
+
+            var disp = await service.DisponibilidadeDoAlunoAsync(cc.AlunoId, cc.EscopoProfessorDoCanto);
+
+            Assert.True(disp.DossieLiberado);
+            var opcao = Assert.Single(disp.Opcoes);
+            Assert.Equal("VOCAL", opcao.TipoCodigo);
+            Assert.Equal("Dossie vocal", opcao.TipoNome);
+            Assert.Equal(cc.ProjetoId, opcao.ProjetoId);
+            Assert.Null(opcao.DossieId);
+        }
+
+        [Fact]
+        public async Task Aluno_em_canto_e_teclado_nao_recebe_dossie_de_teclado_porque_o_tipo_nao_esta_disponivel()
+        {
+            await using var db = _banco.NovoContexto();
+            var cc = await CriarCantoAsync(db);
+            var tecladoId = await CriarTecladoAsync(db, cc);
+            var service = new DossieVocalService(db);
+
+            var disp = await service.DisponibilidadeDoAlunoAsync(cc.AlunoId, cc.EscopoProfessorDoCanto);
+
+            // So o VOCAL tem formulario hoje: o curso de teclado NAO rende opcao.
+            var opcao = Assert.Single(disp.Opcoes);
+            Assert.Equal(cc.ProjetoId, opcao.ProjetoId);
+            Assert.DoesNotContain(disp.Opcoes, o => o.ProjetoId == tecladoId);
+
+            // Cria-lo direto no teclado e recusado (RN81).
+            await Assert.ThrowsAsync<ArgumentException>(() => service.CriarAsync(
+                new DossieVocalCriarRequestDto { AlunoId = cc.AlunoId, ProjetoId = tecladoId }, cc.EscopoProfessorDoCanto));
+        }
+
+        [Fact]
+        public async Task Tipo_habilitado_para_outra_categoria_libera_o_curso_e_aparece_como_opcao()
+        {
+            await using var db = _banco.NovoContexto();
+            var cc = await CriarCantoAsync(db);
+            var tecladoId = await CriarTecladoAsync(db, cc);
+            var service = new DossieVocalService(db);
+
+            // O gestor cadastra o dossie de TECLADO e o marca como disponivel.
+            var tipoTeclado = await service.CriarTipoAsync(new DossieTipoRequestDto
+            {
+                Codigo = $"TECLADO_{Guid.NewGuid():N}", Nome = "Dossie de teclado", CategoriaCurso = "Teclado", Disponivel = true
+            }, cc.EscopoProfessorDoCanto);
+
+            var disp = await service.DisponibilidadeDoAlunoAsync(cc.AlunoId, cc.EscopoProfessorDoCanto);
+
+            // Dois cursos, dois tipos: o aluno pode escolher.
+            Assert.Equal(2, disp.Opcoes.Count);
+            Assert.Contains(disp.Opcoes, o => o.TipoCodigo == "VOCAL" && o.ProjetoId == cc.ProjetoId);
+            Assert.Contains(disp.Opcoes, o => o.TipoCodigo == tipoTeclado.Codigo && o.ProjetoId == tecladoId);
+
+            // E o tipo escolhido vale na criacao (o curso combina com a categoria).
+            var dossie = await service.CriarAsync(new DossieVocalCriarRequestDto
+            {
+                AlunoId = cc.AlunoId, ProjetoId = tecladoId, DossieTipoId = tipoTeclado.Id
+            }, cc.EscopoProfessorDoCanto);
+            Assert.Equal(tipoTeclado.Codigo, dossie.TipoCodigo);
+        }
+
+        [Fact]
+        public async Task Tipo_escolhido_que_nao_combina_com_o_curso_e_recusado()
+        {
+            await using var db = _banco.NovoContexto();
+            var cc = await CriarCantoAsync(db);
+            var tecladoId = await CriarTecladoAsync(db, cc);
+            var service = new DossieVocalService(db);
+            var tipoTeclado = await service.CriarTipoAsync(new DossieTipoRequestDto
+            {
+                Codigo = $"TECLADO_{Guid.NewGuid():N}", Nome = "Dossie de teclado", CategoriaCurso = "Teclado", Disponivel = true
+            }, cc.EscopoProfessorDoCanto);
+
+            // Aluno de canto tentando "dossie de teclado" no curso de canto.
+            await Assert.ThrowsAsync<ArgumentException>(() => service.CriarAsync(new DossieVocalCriarRequestDto
+            {
+                AlunoId = cc.AlunoId, ProjetoId = cc.ProjetoId, DossieTipoId = tipoTeclado.Id
+            }, cc.EscopoProfessorDoCanto));
+        }
+
+        [Fact]
+        public async Task Tipo_sem_formulario_nao_tem_catalogo()
+        {
+            await using var db = _banco.NovoContexto();
+            var c = await Cenario.CriarAsync(db);
+            var service = new DossieVocalService(db);
+            var tipo = await service.CriarTipoAsync(new DossieTipoRequestDto
+            {
+                Codigo = $"FUTURO_{Guid.NewGuid():N}", Nome = "Dossie futuro", CategoriaCurso = "Futuro", Disponivel = false
+            }, c.EscopoProfessor);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => service.CatalogoAsync(c.EscopoProfessor, tipo.Id));
+        }
+
+        [Fact]
+        public async Task Tipo_vocal_e_o_base_e_nao_pode_ser_removido()
+        {
+            await using var db = _banco.NovoContexto();
+            var c = await Cenario.CriarAsync(db);
+            var service = new DossieVocalService(db);
+            var vocal = (await service.TiposAsync(false, c.EscopoProfessor)).Single(t => t.Codigo == "VOCAL");
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => service.RemoverTipoAsync(vocal.Id, c.EscopoProfessor));
         }
     }
 }
