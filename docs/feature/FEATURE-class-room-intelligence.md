@@ -80,11 +80,31 @@ Base: `/api` — `[Authorize]` no `CommonController`; role por rota.
 | GET | `/api/projetos` | ADMIN, PROFESSOR | lista os do professor (ADMIN: todos) |
 | POST | `/api/projetos` | ADMIN, PROFESSOR | cria |
 | PUT | `/api/projetos/{id}` | ADMIN, PROFESSOR (dono) | edita |
-| GET | `/api/classes?projetoId=` | ADMIN, PROFESSOR (dono) | lista |
-| POST | `/api/classes` | ADMIN, PROFESSOR | cria |
+| GET | `/api/classes?projetoId=` | ADMIN, PROFESSOR (dono) | lista (com `projetoNome` e `turno`) |
+| GET | `/api/classes/todas` | ADMIN, PROFESSOR | todas as turmas do gestor — **CRI-014** |
+| POST | `/api/classes` | ADMIN, PROFESSOR | cria `{ projetoId, nome, ano?, semestre?, turno? }` |
+| PUT | `/api/classes/{id}` | ADMIN, PROFESSOR (dono) | edita nome/ano/semestre/turno (curso não muda) — **CRI-014** |
+| DELETE | `/api/classes/{id}` | ADMIN, PROFESSOR (dono) | desativa (lógico; exige sem alunos ativos) — **CRI-014** |
 | GET | `/api/classes/{id}/alunos` | ADMIN, PROFESSOR (dono) | alunos matriculados |
-| POST | `/api/classes/{id}/matriculas` | ADMIN, PROFESSOR (dono) | matricula `{ alunoId }` |
+| GET | `/api/classes/{id}/alunos-elegiveis` | ADMIN, PROFESSOR (dono) | alunos do curso com `outraTurma`/`nestaTurma` — **CRI-014** |
+| POST | `/api/classes/{id}/matriculas` | ADMIN, PROFESSOR (dono) | matricula `{ alunoId }` — **409 se já em outra turma do mesmo curso (RN100)** |
 | DELETE | `/api/classes/{id}/matriculas/{alunoId}` | ADMIN, PROFESSOR (dono) | desmatricula (lógico) |
+
+### 4.7 Turmas (`CRI-014`)
+
+> História completa em [`docs/user-stories/CRI-014-turmas.md`](../user-stories/CRI-014-turmas.md).
+
+Um **curso pode ter N turmas** (ex.: Teclado de 1 semestre com **Turma da Manhã** e **Turma da
+Noite**, ou **1º/2º semestre**) e o **aluno não se repete no mesmo curso**. Gestão dentro da rota
+`/app/aulas` pelo botão **Turmas** (ADMIN/PROFESSOR).
+
+| Regra | Descrição |
+| --- | --- |
+| RN100 | Aluno **ativo em uma só turma por curso** (pode estar em cursos diferentes): matricular em outra turma do mesmo curso → `409`. |
+| RN101 | Nome de turma **único dentro do curso**; `Turno` (Manhã/Tarde/Noite) é rótulo opcional. |
+| RN102 | Só ADMIN/PROFESSOR (escopo por curso); ALUNO → `403`. |
+| RN103 | Editar turma não muda o curso; desativar é lógico e exige turma sem alunos ativos. |
+| RN104–RN107 | Matrícula lógica; `alunos-elegiveis` alimenta o bloqueio na tela; escritas auditadas (`Classe`). |
 
 ### 4.2 Aulas
 
@@ -217,6 +237,7 @@ escolha do “Novo dossiê”.
 | RN09 auditoria em toda escrita | `ILogService.Create` + Serilog |
 | RN10 exclusão lógica | `Ativo=false`; nenhum `DELETE` físico |
 | RN80–RN99 dossiê | interno ao gestor · tipos de dossiê (VOCAL disponível; tipos novos com seções/itens livres) · conteúdo dinâmico · PDF (§4.6) |
+| RN100–RN107 turmas | N turmas por curso · aluno uma vez por curso · gestão de turmas em `/app/aulas` (§4.7) |
 
 ---
 
@@ -256,6 +277,7 @@ escolha do “Novo dossiê”.
 | dossiê: professor de outro curso | `403` (RN82) |
 | dossiê: tipo, disponibilidade e parâmetro/conjunto dinâmico | 28 casos em `DossieVocalTests` |
 | tipos de dossiê com seções/itens livres (CRI-013) | 11 casos em `DossieTipoFormularioTests` |
+| turmas: N por curso, aluno uma vez por curso, editar/desativar/elegíveis | 12 casos novos em `AlunoEClasseTests` |
 
 ### 7.2 Frontend + navegador
 

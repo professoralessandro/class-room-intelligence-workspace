@@ -93,10 +93,21 @@ export interface Classe {
   nome: string;
   ano?: string | null;
   semestre?: string | null;
+  /** Turno da turma (ex.: "Manha", "Tarde", "Noite"). Opcional (CRI-014). */
+  turno?: string | null;
   ativo: boolean;
   quantidadeAlunos: number;
-  /** Carimbado no cliente: o DTO do backend nao traz o nome do projeto. */
+  /** Nome do curso (o backend preenche nas listagens de turmas). */
   projetoNome?: string;
+}
+
+/** Corpo de criacao/edicao de turma (CRI-014). */
+export interface ClassePayload {
+  projetoId: Guid;
+  nome: string;
+  ano?: string | null;
+  semestre?: string | null;
+  turno?: string | null;
 }
 
 export interface AlunoResumo {
@@ -107,6 +118,21 @@ export interface AlunoResumo {
   situacao: string;
   /** fileId da foto de perfil na Storage API (nulo = sem foto). */
   fotoFileId?: string | null;
+}
+
+/**
+ * Aluno elegivel para matricula numa turma (CRI-014). `outraTurma` e o nome da
+ * turma do MESMO CURSO em que ele ja esta ativo (nulo = livre); `nestaTurma` =
+ * ja matriculado nesta turma.
+ */
+export interface AlunoElegivel {
+  id: Guid;
+  nome: string;
+  email: string;
+  telefone?: string | null;
+  fotoFileId?: string | null;
+  outraTurma?: string | null;
+  nestaTurma: boolean;
 }
 
 export interface Material {

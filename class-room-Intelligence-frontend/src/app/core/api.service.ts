@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { environment } from '../../environments/environment';
 import {
   AlunoDetalhe,
+  AlunoElegivel,
   AlunoResumo,
   Dashboard,
   DossieAlunoDisponibilidade,
@@ -24,6 +25,7 @@ import {
   Guid,
   Aula,
   Classe,
+  ClassePayload,
   Comentario,
   ComentarioAluno,
   ProgressoAula,
@@ -94,15 +96,35 @@ export class ApiService {
     return this.http.put<Projeto>(`${base}/projetos/${id}`, payload);
   }
 
-  // ---------------- Classes ----------------
+  // ---------------- Classes (turmas) ----------------
   listarClasses(projetoId: Guid) {
     return this.http.get<Classe[]>(`${base}/classes`, { params: new HttpParams().set('projetoId', projetoId) });
+  }
+  /** CRI-014: todas as turmas dos cursos visiveis (tela "Turmas"). */
+  listarTodasClasses() {
+    return this.http.get<Classe[]>(`${base}/classes/todas`);
   }
   criarClasse(projetoId: Guid, nome: string, ano?: string, semestre?: string) {
     return this.http.post<Classe>(`${base}/classes`, { projetoId, nome, ano, semestre });
   }
+  /** CRI-014: cria turma com turno/ano/semestre completos. */
+  criarClasseCompleta(payload: ClassePayload) {
+    return this.http.post<Classe>(`${base}/classes`, payload);
+  }
+  /** CRI-014: edita nome/ano/semestre/turno (o curso nao muda). */
+  atualizarClasse(id: Guid, payload: ClassePayload) {
+    return this.http.put<Classe>(`${base}/classes/${id}`, payload);
+  }
+  /** CRI-014: desativa a turma (logico); exige que nao haja alunos ativos. */
+  desativarClasse(id: Guid) {
+    return this.http.delete<void>(`${base}/classes/${id}`);
+  }
   listarAlunosDaClasse(classeId: Guid) {
     return this.http.get<AlunoResumo[]>(`${base}/classes/${classeId}/alunos`);
+  }
+  /** CRI-014: alunos do curso da turma, com `outraTurma`/`nestaTurma` (RN100). */
+  listarAlunosElegiveis(classeId: Guid) {
+    return this.http.get<AlunoElegivel[]>(`${base}/classes/${classeId}/alunos-elegiveis`);
   }
   matricular(classeId: Guid, alunoId: Guid) {
     return this.http.post<void>(`${base}/classes/${classeId}/matriculas`, { alunoId });

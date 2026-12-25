@@ -515,8 +515,26 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 .OrderBy(c => c.Nome)
                 .Select(c => new ClasseDto
                 {
-                    Id = c.Id, ProjetoId = c.ProjetoId, Nome = c.Nome, Ano = c.Ano,
-                    Semestre = c.Semestre, Ativo = c.Ativo,
+                    Id = c.Id, ProjetoId = c.ProjetoId, ProjetoNome = c.Projeto!.Nome,
+                    Nome = c.Nome, Ano = c.Ano, Semestre = c.Semestre, Turno = c.Turno,
+                    Ativo = c.Ativo,
+                    QuantidadeAlunos = c.Matriculas.Count(m => m.Ativo)
+                })
+                .ToListAsync(ct);
+        }
+
+        public async Task<IReadOnlyList<ClasseDto>> ListarTodasAsync(EscopoUsuario escopo, CancellationToken ct = default)
+        {
+            Escopo.GarantirGestor(escopo);
+            var projetos = Escopo.ProjetosVisiveis(_db, escopo);
+            return await _db.Classes.AsNoTracking()
+                .Where(c => c.Ativo && projetos.Contains(c.ProjetoId))
+                .OrderBy(c => c.Projeto!.Nome).ThenBy(c => c.Nome)
+                .Select(c => new ClasseDto
+                {
+                    Id = c.Id, ProjetoId = c.ProjetoId, ProjetoNome = c.Projeto!.Nome,
+                    Nome = c.Nome, Ano = c.Ano, Semestre = c.Semestre, Turno = c.Turno,
+                    Ativo = c.Ativo,
                     QuantidadeAlunos = c.Matriculas.Count(m => m.Ativo)
                 })
                 .ToListAsync(ct);
@@ -532,13 +550,72 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
             var nome = dto.Nome.Trim();
             if (await _db.Classes.AnyAsync(c => c.ProjetoId == dto.ProjetoId && c.Nome == nome && c.Ativo, ct))
-                throw new InvalidOperationException("Ja existe uma classe com este nome neste projeto.");  // -> 409
+                throw new InvalidOperationException("Ja existe uma turma com este nome neste curso.");  // -> 409
 
-            var classe = new Classe { ProjetoId = dto.ProjetoId, Nome = nome, Ano = dto.Ano, Semestre = dto.Semestre };
+            // RN101: o turnover e rotulo opcional; a unicidade e do NOME dentro do
+            // curso -- o mesmo curso pode ter N turmas (Manha, Noite, 1o/2o semestre).
+            var classe = new Classe
+            {
+                ProjetoId = dto.ProjetoId, Nome = nome, Ano = Limpar(dto.Ano),
+                Semestre = Limpar(dto.Semestre), Turno = Limpar(dto.Turno)
+            };
             _db.Classes.Add(classe);
             await _db.SaveChangesAsync(ct);
 
-            return new ClasseDto { Id = classe.Id, ProjetoId = classe.ProjetoId, Nome = classe.Nome, Ano = classe.Ano, Semestre = classe.Semestre, Ativo = true };
+            var projetoNome = await _db.Projetos.AsNoTracking()
+                .Where(p => p.Id == classe.ProjetoId).Select(p => p.Nome).FirstOrDefaultAsync(ct);
+            return new ClasseDto
+            {
+                Id = classe.Id, ProjetoId = classe.ProjetoId, ProjetoNome = projetoNome,
+                Nome = classe.Nome, Ano = classe.Ano, Semestre = classe.Semestre,
+                Turno = classe.Turno, Ativo = true
+            };
+        }
+
+        public async Task<ClasseDto> AtualizarAsync(Guid classeId, ClasseRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
+        {
+            Escopo.GarantirGestor(escopo);
+            await Escopo.GarantirClasseAsync(_db, classeId, escopo, ct);
+
+            var classe = await _db.Classes.FirstOrDefaultAsync(c => c.Id == classeId && c.Ativo, ct)
+                ?? throw new KeyNotFoundException($"Turma {classeId} nao encontrada.");
+
+            var nome = dto.Nome.Trim();
+            if (await _db.Classes.AnyAsync(c => c.Id != classeId && c.ProjetoId == classe.ProjetoId && c.Nome == nome && c.Ativo, ct))
+                throw new InvalidOperationException("Ja existe uma turma com este nome neste curso.");  // -> 409
+
+            // O CURSO da turma nao muda na edicao (mover mudaria meses de historico).
+            classe.Nome = nome;
+            classe.Ano = Limpar(dto.Ano);
+            classe.Semestre = Limpar(dto.Semestre);
+            classe.Turno = Limpar(dto.Turno);
+            await _db.SaveChangesAsync(ct);
+
+            var projetoNome = await _db.Projetos.AsNoTracking()
+                .Where(p => p.Id == classe.ProjetoId).Select(p => p.Nome).FirstOrDefaultAsync(ct);
+            var qtd = await _db.Matriculas.CountAsync(m => m.ClasseId == classeId && m.Ativo, ct);
+            return new ClasseDto
+            {
+                Id = classe.Id, ProjetoId = classe.ProjetoId, ProjetoNome = projetoNome,
+                Nome = classe.Nome, Ano = classe.Ano, Semestre = classe.Semestre,
+                Turno = classe.Turno, Ativo = true, QuantidadeAlunos = qtd
+            };
+        }
+
+        public async Task DesativarAsync(Guid classeId, EscopoUsuario escopo, CancellationToken ct = default)
+        {
+            Escopo.GarantirGestor(escopo);
+            await Escopo.GarantirClasseAsync(_db, classeId, escopo, ct);
+
+            var classe = await _db.Classes.FirstOrDefaultAsync(c => c.Id == classeId && c.Ativo, ct)
+                ?? throw new KeyNotFoundException($"Turma {classeId} nao encontrada.");
+
+            // Turma com aluno ativo nao some: a matricula e o historico do aluno.
+            if (await _db.Matriculas.AnyAsync(m => m.ClasseId == classeId && m.Ativo, ct))
+                throw new InvalidOperationException("A turma tem alunos ativos. Remova os alunos antes de desativar.");
+
+            classe.Ativo = false;                         // RN10: exclusao logica
+            await _db.SaveChangesAsync(ct);
         }
 
         public async Task<IReadOnlyList<AlunoResumoDto>> ListarAlunosAsync(Guid classeId, EscopoUsuario escopo, CancellationToken ct = default)
@@ -569,6 +646,22 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             if (await _db.Matriculas.AnyAsync(m => m.ClasseId == classeId && m.AlunoId == alunoId && m.Ativo, ct))
                 throw new InvalidOperationException("Aluno ja matriculado nesta classe.");   // -> 409
 
+            // RN100: o aluno NAO SE REPETE NO MESMO CURSO. Um curso pode ter N
+            // turmas (Manha, Noite, 1o/2o semestre), mas o aluno so pode estar
+            // ativo em UMA delas. Desmatricular antes de mover de turma.
+            var projetoDaTurma = await _db.Classes.AsNoTracking()
+                .Where(c => c.Id == classeId).Select(c => c.ProjetoId).FirstAsync(ct);
+            var outraTurmaDoMesmoCurso = await _db.Matriculas.AsNoTracking()
+                .Where(m => m.AlunoId == alunoId && m.Ativo && m.ClasseId != classeId)
+                .Join(_db.Classes.AsNoTracking(), m => m.ClasseId, c => c.Id, (m, c) => c)
+                .Where(c => c.Ativo && c.ProjetoId == projetoDaTurma)
+                .Select(c => c.Nome)
+                .FirstOrDefaultAsync(ct);
+            if (outraTurmaDoMesmoCurso is not null)
+                throw new InvalidOperationException(
+                    $"O aluno ja esta na turma '{outraTurmaDoMesmoCurso}' deste curso. " +
+                    "Desmatricule-o dessa turma antes de matricula-lo em outra do mesmo curso.");  // -> 409
+
             _db.Matriculas.Add(new Matricula { ClasseId = classeId, AlunoId = alunoId });
             await _db.SaveChangesAsync(ct);
         }
@@ -585,5 +678,52 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             matricula.Situacao = "CANCELADA";
             await _db.SaveChangesAsync(ct);
         }
+
+        public async Task<IReadOnlyList<AlunoElegivelDto>> AlunosElegiveisAsync(Guid classeId, EscopoUsuario escopo, CancellationToken ct = default)
+        {
+            Escopo.GarantirGestor(escopo);
+            await Escopo.GarantirClasseAsync(_db, classeId, escopo, ct);
+
+            var turma = await _db.Classes.AsNoTracking().FirstOrDefaultAsync(c => c.Id == classeId && c.Ativo, ct)
+                ?? throw new KeyNotFoundException($"Turma {classeId} nao encontrada.");
+
+            // Alunos vinculados ao CURSO (AlunoProjetos) + quem ja tem matricula em
+            // alguma turma do curso (mesmo que o vinculo de curso nao exista).
+            var vinculados = await _db.AlunoProjetos.AsNoTracking()
+                .Where(ap => ap.ProjetoId == turma.ProjetoId && ap.Ativo)
+                .Select(ap => ap.AlunoId).ToListAsync(ct);
+            var turmasDoCurso = await _db.Classes.AsNoTracking()
+                .Where(c => c.ProjetoId == turma.ProjetoId && c.Ativo)
+                .Select(c => new { c.Id, c.Nome }).ToListAsync(ct);
+            var idsTurmasDoCurso = turmasDoCurso.Select(c => c.Id).ToList();
+            var matriculadosEmAlguma = await _db.Matriculas.AsNoTracking()
+                .Where(m => m.Ativo && idsTurmasDoCurso.Contains(m.ClasseId))
+                .Select(m => new { m.AlunoId, m.ClasseId }).ToListAsync(ct);
+
+            var ids = vinculados.Concat(matriculadosEmAlguma.Select(x => x.AlunoId)).Distinct().ToList();
+            var usuarios = await _db.Usuarios.AsNoTracking()
+                .Where(u => ids.Contains(u.Id) && u.Ativo && u.Perfil == "ALUNO")
+                .Select(u => new { u.Id, u.Nome, u.Email, u.Telefone, u.FotoFileId })
+                .OrderBy(u => u.Nome)
+                .ToListAsync(ct);
+
+            var nomeTurma = turmasDoCurso.ToDictionary(c => c.Id, c => c.Nome);
+            return usuarios.Select(u =>
+            {
+                var minhaTurma = matriculadosEmAlguma.FirstOrDefault(m => m.AlunoId == u.Id);
+                var nesta = minhaTurma?.ClasseId == classeId;
+                string? outra = null;
+                if (minhaTurma is not null && !nesta)
+                    outra = nomeTurma.GetValueOrDefault(minhaTurma.ClasseId);
+                return new AlunoElegivelDto
+                {
+                    Id = u.Id, Nome = u.Nome, Email = u.Email, Telefone = u.Telefone,
+                    FotoFileId = u.FotoFileId, OutraTurma = outra, NestaTurma = nesta
+                };
+            }).ToList();
+        }
+
+        private static string? Limpar(string? valor) =>
+            string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
     }
 }

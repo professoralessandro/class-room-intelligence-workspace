@@ -7,8 +7,14 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
 {
     /// <summary>
-    /// Turma dentro de um projeto (CRI-001). Cada classe pertence a UM projeto,
-    /// e o acesso e transitivo: so o professor dono do projeto a enxerga.
+    /// Turma dentro de um projeto (CRI-001 / CRI-014). Cada classe pertence a UM
+    /// projeto, e o acesso e transitivo: so o professor dono do projeto a enxerga.
+    ///
+    /// Um MESMO curso pode ter N turmas (ex.: Curso de Teclado de 1 semestre ->
+    /// Turma da Manha e Turma da Noite; ou Turma 1o Semestre e 2o Semestre).
+    /// O <see cref="Turno"/> e um rotulo curto OPCIONAL ("Manha", "Noite")
+    /// que ajuda a distinguir as turmas; o <see cref="Nome"/> e a chave unica
+    /// dentro do curso.
     /// </summary>
     [Table("Classes", Schema = "ESCOLA")]
     public sealed class Classe : BaseEntity
@@ -24,6 +30,10 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
 
         [MaxLength(20)]
         public string? Semestre { get; set; }
+
+        /// <summary>Rotulo do turno da turma (ex.: "Manha", "Tarde", "Noite"). Opcional.</summary>
+        [MaxLength(30)]
+        public string? Turno { get; set; }
 
         public bool Ativo { get; set; } = true;
 

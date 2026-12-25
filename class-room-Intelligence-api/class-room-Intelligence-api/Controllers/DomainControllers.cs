@@ -52,13 +52,40 @@ namespace ClassRoomIntelligence.Api.Controllers
         public async Task<ActionResult<IReadOnlyList<ClasseDto>>> Listar([FromQuery] Guid projetoId, CancellationToken ct)
             => Ok(await _service.ListarAsync(projetoId, Escopo, ct));
 
+        /// <summary>CRI-014: todas as turmas dos cursos visiveis (tela "Turmas").</summary>
+        [HttpGet("todas")]
+        public async Task<ActionResult<IReadOnlyList<ClasseDto>>> Todas(CancellationToken ct)
+            => Ok(await _service.ListarTodasAsync(Escopo, ct));
+
         [HttpPost]
         public async Task<ActionResult<ClasseDto>> Criar([FromBody] ClasseRequestDto dto, CancellationToken ct)
             => Ok(await _service.CriarAsync(dto, Escopo, ct));
 
+        /// <summary>Edita nome/ano/semestre/turno da turma (o curso nao muda).</summary>
+        [HttpPut("{id:guid}")]
+        public async Task<ActionResult<ClasseDto>> Atualizar(Guid id, [FromBody] ClasseRequestDto dto, CancellationToken ct)
+            => Ok(await _service.AtualizarAsync(id, dto, Escopo, ct));
+
+        /// <summary>Desativa a turma (logico); exige que nao haja alunos ativos.</summary>
+        [HttpDelete("{id:guid}")]
+        public async Task<IActionResult> Desativar(Guid id, CancellationToken ct)
+        {
+            await _service.DesativarAsync(id, Escopo, ct);
+            return NoContent();
+        }
+
         [HttpGet("{id:guid}/alunos")]
         public async Task<ActionResult<IReadOnlyList<AlunoResumoDto>>> Alunos(Guid id, CancellationToken ct)
             => Ok(await _service.ListarAlunosAsync(id, Escopo, ct));
+
+        /// <summary>
+        /// CRI-014: alunos vinculados ao CURSO da turma, com `outraTurma` (turma do
+        /// mesmo curso em que ja esta ativo) e `nestaTurma` -- e a fonte do select
+        /// de matricula com o bloqueio "aluno nao se repete no curso" (RN100).
+        /// </summary>
+        [HttpGet("{id:guid}/alunos-elegiveis")]
+        public async Task<ActionResult<IReadOnlyList<AlunoElegivelDto>>> AlunosElegiveis(Guid id, CancellationToken ct)
+            => Ok(await _service.AlunosElegiveisAsync(id, Escopo, ct));
 
         [HttpPost("{id:guid}/matriculas")]
         public async Task<IActionResult> Matricular(Guid id, [FromBody] MatriculaRequestDto dto, CancellationToken ct)

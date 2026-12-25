@@ -12,6 +12,7 @@ import { Aula, Classe, Comentario, FormularioAula, FormularioAulaPainel, Guid, M
 import { rotuloStatus, statusDaAula } from '../../core/aula-status';
 import { PerfilFotoService } from '../../core/perfil-foto.service';
 import { StorageFilesService } from '../../core/storage-files.service';
+import { TurmasComponent } from './turmas.component';
 
 /**
  * Aulas.
@@ -23,18 +24,30 @@ import { StorageFilesService } from '../../core/storage-files.service';
 @Component({
   selector: 'app-aulas',
   standalone: true,
-  imports: [ReactiveFormsModule, FormsModule, DecimalPipe],
+  imports: [ReactiveFormsModule, FormsModule, DecimalPipe, TurmasComponent],
   template: `
     <div class="stack">
+      @if (!verTurmas()) {
       <header class="between">
         <div>
           <h1>Aulas</h1>
           <p class="muted">Publique a aula da semana com os materiais.</p>
         </div>
         @if (auth.podeGerenciar()) {
-          <button class="btn btn-accent" type="button" (click)="abrirFormulario()">+ Nova aula</button>
+          <div class="row wrap">
+            <button class="btn btn-ghost" type="button" (click)="abrirTurmas()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              Turmas
+            </button>
+            <button class="btn btn-accent" type="button" (click)="abrirFormulario()">+ Nova aula</button>
+          </div>
         }
       </header>
+      }
+
+      @if (verTurmas()) {
+        <app-turmas (fechar)="fecharTurmas()" (atualizado)="aoAtualizarTurmas()" />
+      } @else {
 
       @if (erro()) { <div class="alert alert-erro" role="alert">{{ erro() }}</div> }
       @if (aviso()) { <div class="alert alert-ok" role="status">{{ aviso() }}</div> }
@@ -451,6 +464,7 @@ import { StorageFilesService } from '../../core/storage-files.service';
             </article>
           }
         </div>
+      }
       }
     </div>
 
@@ -874,6 +888,9 @@ export class AulasComponent {
   readonly aulas = signal<Aula[]>([]);
   readonly classes = signal<Classe[]>([]);
 
+  // CRI-014: tela de Turmas dentro da rota /app/aulas (ADMIN/PROFESSOR).
+  readonly verTurmas = signal(false);
+
   /**
    * Turmas agrupadas por projeto.
    *
@@ -1002,6 +1019,22 @@ export class AulasComponent {
 
   /** Aula a abrir quando a listagem chegar (deep link do calendario). */
   private pendenteAulaId: Guid | null = null;
+
+  // ---------------- CRI-014: Turmas (dentro da rota /app/aulas) ----------------
+
+  abrirTurmas(): void {
+    this.verTurmas.set(true);
+  }
+
+  fecharTurmas(): void {
+    this.verTurmas.set(false);
+    this.carregarClasses();
+  }
+
+  /** Uma turma foi criada/editada/removida: os filtros de turma recarregam. */
+  aoAtualizarTurmas(): void {
+    this.carregarClasses();
+  }
 
   carregarClasses(): void {
     this.api.listarProjetos().subscribe({

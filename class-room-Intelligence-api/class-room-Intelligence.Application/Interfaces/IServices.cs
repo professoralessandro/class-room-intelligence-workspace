@@ -42,10 +42,32 @@ namespace ClassRoomIntelligence.Application.Interfaces
     public interface IClasseService
     {
         Task<IReadOnlyList<ClasseDto>> ListarAsync(Guid projetoId, EscopoUsuario escopo, CancellationToken ct = default);
+
+        /// <summary>
+        /// Todas as TURMAS visiveis ao gestor (de todos os cursos dele), com o
+        /// nome do curso. E a lista da tela "Turmas" (CRI-014).
+        /// </summary>
+        Task<IReadOnlyList<ClasseDto>> ListarTodasAsync(EscopoUsuario escopo, CancellationToken ct = default);
+
         Task<ClasseDto> CriarAsync(ClasseRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+
+        /// <summary>Edita nome/ano/semestre/turno de uma turma. O curso nao muda.</summary>
+        Task<ClasseDto> AtualizarAsync(Guid classeId, ClasseRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+
+        /// <summary>Desativa a turma (logico) somente se ela nao tiver matriculas ativas.</summary>
+        Task DesativarAsync(Guid classeId, EscopoUsuario escopo, CancellationToken ct = default);
+
         Task<IReadOnlyList<AlunoResumoDto>> ListarAlunosAsync(Guid classeId, EscopoUsuario escopo, CancellationToken ct = default);
         Task MatricularAsync(Guid classeId, Guid alunoId, EscopoUsuario escopo, CancellationToken ct = default);
         Task DesmatricularAsync(Guid classeId, Guid alunoId, EscopoUsuario escopo, CancellationToken ct = default);
+
+        /// <summary>
+        /// Alunos elegiveis para esta turma: alunos vinculados ao CURSO da turma
+        /// (vinculo de curso ou matricula em turma do curso) com o campo
+        /// <c>OutraTurma</c> preenchido quando ja estao ativos em outra turma do
+        /// mesmo curso (RN100: nao se repetem no curso).
+        /// </summary>
+        Task<IReadOnlyList<AlunoElegivelDto>> AlunosElegiveisAsync(Guid classeId, EscopoUsuario escopo, CancellationToken ct = default);
     }
 
     public interface IAulaService

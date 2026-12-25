@@ -129,7 +129,7 @@ namespace ClassRoomIntelligence.Application.Dtos
     // =========================================================================
     // CLASSE / MATRICULA
     // =========================================================================
-    public sealed class ClasseRequestDto
+    public class ClasseRequestDto
     {
         [Required]
         public Guid ProjetoId { get; set; }
@@ -142,15 +142,22 @@ namespace ClassRoomIntelligence.Application.Dtos
 
         [MaxLength(20)]
         public string? Semestre { get; set; }
+
+        /// <summary>Turno opcional (ex.: "Manha", "Tarde", "Noite").</summary>
+        [MaxLength(30)]
+        public string? Turno { get; set; }
     }
 
     public sealed class ClasseDto
     {
         public Guid Id { get; set; }
         public Guid ProjetoId { get; set; }
+        /// <summary>Nome do curso (preenchido nas listagens de turmas).</summary>
+        public string? ProjetoNome { get; set; }
         public string Nome { get; set; } = string.Empty;
         public string? Ano { get; set; }
         public string? Semestre { get; set; }
+        public string? Turno { get; set; }
         public bool Ativo { get; set; }
         public int QuantidadeAlunos { get; set; }
     }
@@ -172,6 +179,23 @@ namespace ClassRoomIntelligence.Application.Dtos
     {
         [Required]
         public Guid AlunoId { get; set; }
+    }
+
+    /// <summary>
+    /// Aluno elegivel para matricula numa turma (CRI-014). <see cref="OutraTurma"/> e
+    /// o nome da turma do MESMO CURSO em que ele ja esta ativo (nulo = livre).
+    /// </summary>
+    public sealed class AlunoElegivelDto
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string? Telefone { get; set; }
+        public string? FotoFileId { get; set; }
+        /// <summary>Turma do mesmo curso em que o aluno ja esta ativo (RN100); nulo = disponivel.</summary>
+        public string? OutraTurma { get; set; }
+        /// <summary>Ja matriculado NESTA turma.</summary>
+        public bool NestaTurma { get; set; }
     }
 
     // =========================================================================
