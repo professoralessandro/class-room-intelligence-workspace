@@ -146,7 +146,8 @@ Corpo de criação:
 
 ### 4.6 Dossiê (`CRI-012`) — menu genérico, com **tipos de dossiê**
 
-> História completa em [`docs/user-stories/CRI-012-dossie-vocal.md`](../user-stories/CRI-012-dossie-vocal.md).
+> História completa em [`docs/user-stories/CRI-012-dossie-vocal.md`](../user-stories/CRI-012-dossie-vocal.md) e
+> [`docs/user-stories/CRI-013-tipos-de-dossie.md`](../user-stories/CRI-013-tipos-de-dossie.md).
 
 O menu é **Dossiê** (genérico). O formulário de acompanhamento é de um **tipo de dossiê**
 (`DossieTipos`): hoje só o **VOCAL** — Ficha de Evolução Vocal (`docs/educacao-vocal/`) — está
@@ -158,7 +159,9 @@ todo campo que tem sugestões.
 
 | Verbo | Rota | Role | Descrição |
 | --- | --- | --- | --- |
-| GET | `/api/dossies-vocais/tipos?somenteDisponiveis=` | ADMIN, PROFESSOR | tipos ativos; `true` = só os que têm formulário |
+| GET | `/api/dossies-vocais/tipos?somenteDisponiveis=` | ADMIN, PROFESSOR | tipos ativos; `true` = só os que têm formulário; inclui `quantidadeSecoes`/`quantidadeItens` |
+| POST | `/api/dossies-vocais/tipos/com-formulario` | ADMIN, PROFESSOR | cria o tipo JÁ COM o formulário (seções e itens livres) — CRI-013 |
+| PUT | `/api/dossies-vocais/tipos/{id}/formulario` | ADMIN, PROFESSOR | substitui logicamente o formulário do tipo (VOCAL protegido) — CRI-013 |
 | POST/PUT/DELETE | `/api/dossies-vocais/tipos[/{id}]` | ADMIN, PROFESSOR | tipo de dossiê (VOCAL protegido) |
 | GET | `/api/dossies-vocais/catalogo?dossieTipoId=&categoriaCurso=` | ADMIN, PROFESSOR | seções/itens/conjuntos + listas de apoio do tipo |
 | POST/PUT/DELETE | `/api/dossies-vocais/catalogo/secoes[/{id}]` | ADMIN, PROFESSOR | seção dinâmica |
@@ -185,14 +188,17 @@ todo campo que tem sugestões.
 | RN88 | PDF pela impressão do navegador com layout A4 dedicado (`@media print`), sem dependência externa. |
 | RN89 | Tipo de dossiê é catálogo (`Codigo`, `CategoriaCurso`, `Disponivel`, `Ordem`); tipo sem formulário não aparece no "Novo dossiê"; VOCAL não pode ser removido. |
 | RN90 | **+ Novo dossiê** lista 1 opção por (tipo disponível × curso do aluno): 1 opção → já selecionada; >1 (ex.: Canto e Teclado, se TECLADO estiver disponível) → gestor escolhe. |
+| RN91–RN99 | **CRI-013**: tela **Tipos de dossiê** na rota `/app/dossies` (ADMIN/PROFESSOR) para criar tipos com **seções e itens livres** (nome, exposição ESCALA/MEDIDAS/REGISTROS, sugestões), editar o formulário de um tipo (substituição lógica), código único, seção exige ≥1 item, VOCAL protegido (`409`), e nada disso altera dossiês existentes nem o VOCAL. |
 
-Frontend: rota `/app/dossies` (`professorGuard`, menu lateral **“Dossiê”** para ADMIN/PROFESSOR) e botão no
-drawer de `/app/alunos`. Modal “Novo dossiê”: aluno → opções (tipo × curso) com rádio; 1 opção vem
-selecionada. Componentes `pages/dossies/dossies.component.ts` e `shared/autocomplete-input.component.ts`.
+Frontend: rota `/app/dossies` (`professorGuard`, menu lateral **“Dossiê”** para ADMIN/PROFESSOR), botão
+**“Tipos de dossiê”** no cabeçalho e botão no drawer de `/app/alunos`. Modal “Novo dossiê”: aluno → opções
+(tipo × curso) com rádio; 1 opção vem selecionada. Componentes `pages/dossies/dossies.component.ts`,
+`pages/dossies/dossie-tipos.component.ts` e `shared/autocomplete-input.component.ts`.
 
-**Adicionar um novo tipo** (ex.: TECLADO) exige o formulário do tipo: `POST /api/dossies-vocais/tipos`
-com `Disponivel=false` (cadastrado, invisível na escolha), e `Disponivel=true` quando as seções/itens do
-tipo existirem (o `DossieVocalSeeder` semeia só o VOCAL; as seções são por `DossieTipoId`).
+**Adicionar um novo tipo** (ex.: TECLADO) pela tela: `Tipos de dossiê` → **+ Novo tipo de dossiê** +
+seções/itens; o tipo nasce com `Disponivel=true` quando tem formulário (ao menos uma seção com item).
+A listagem `GET /tipos` também mostra o tipo sem formulário (`Disponivel=false`), que não aparece na
+escolha do “Novo dossiê”.
 
 ---
 
@@ -210,7 +216,7 @@ tipo existirem (o `DossieVocalSeeder` semeia só o VOCAL; as seções são por `
 | RN08 conversa só com aluno do professor | valida matrícula antes de enfileirar |
 | RN09 auditoria em toda escrita | `ILogService.Create` + Serilog |
 | RN10 exclusão lógica | `Ativo=false`; nenhum `DELETE` físico |
-| RN80–RN90 dossiê | interno ao gestor · tipos de dossiê (só canto disponível) · conteúdo dinâmico · PDF (§4.6) |
+| RN80–RN99 dossiê | interno ao gestor · tipos de dossiê (VOCAL disponível; tipos novos com seções/itens livres) · conteúdo dinâmico · PDF (§4.6) |
 
 ---
 
@@ -218,7 +224,7 @@ tipo existirem (o `DossieVocalSeeder` semeia só o VOCAL; as seções são por `
 
 | Item | Detalhe |
 | --- | --- |
-| Rotas | `/workspace/projetos`, `/workspace/classes/:id`, `/workspace/aulas`, `/workspace/alunos`, `/workspace/conversations`, `/app/dossies` (CRI-012) |
+| Rotas | `/workspace/projetos`, `/workspace/classes/:id`, `/workspace/aulas`, `/workspace/alunos`, `/workspace/conversations`, `/app/dossies` (CRI-012/CRI-013: dossiês + Tipos de dossiê) |
 | Estado | `signals` (`aulas`, `aulaDrawerOpen`, `form`, `calendario`) |
 | Materiais | upload via `StorageFilesService.uploadImage(...)` (já existe); YouTube/link por campo de URL |
 | Exibição | imagem/PDF/vídeo por `publicImageUrl(fileId)`; YouTube por `iframe` com ID extraído |
@@ -249,6 +255,7 @@ tipo existirem (o `DossieVocalSeeder` semeia só o VOCAL; as seções são por `
 | dossiê: curso sem tipo disponível | `400` (RN81) |
 | dossiê: professor de outro curso | `403` (RN82) |
 | dossiê: tipo, disponibilidade e parâmetro/conjunto dinâmico | 28 casos em `DossieVocalTests` |
+| tipos de dossiê com seções/itens livres (CRI-013) | 11 casos em `DossieTipoFormularioTests` |
 
 ### 7.2 Frontend + navegador
 

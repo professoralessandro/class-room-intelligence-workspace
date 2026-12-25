@@ -47,14 +47,33 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
             var q = _db.DossieTipos.AsNoTracking().Where(t => t.Ativo);
             if (somenteDisponiveis) q = q.Where(t => t.Disponivel);
-            return await q.OrderBy(t => t.Ordem).ThenBy(t => t.Nome)
-                .Select(t => new DossieTipoDto
-                {
-                    Id = t.Id, Codigo = t.Codigo, Nome = t.Nome, TituloDocumento = t.TituloDocumento,
-                    Descricao = t.Descricao, CategoriaCurso = t.CategoriaCurso,
-                    Disponivel = t.Disponivel, Ordem = t.Ordem, Ativo = t.Ativo
-                })
+            var tipos = await q.OrderBy(t => t.Ordem).ThenBy(t => t.Nome).ToListAsync(ct);
+
+            // Contagem de sessoes/itens do formulario de cada tipo (para a tela de
+            // Tipos de Dossie -- CRI-013). Duas consultas para a pagina inteira.
+            var ids = tipos.Select(t => t.Id).ToList();
+            var secoes = await _db.DossieVocalSecoes.AsNoTracking()
+                .Where(s => s.Ativo && s.DossieTipoId != null && ids.Contains(s.DossieTipoId.Value))
+                .Select(s => new { s.Id, s.DossieTipoId })
                 .ToListAsync(ct);
+            var secaoTipo = secoes.ToDictionary(s => s.Id, s => s.DossieTipoId!.Value);
+            var secaoIds = secoes.Select(s => s.Id).ToList();
+            var itensPorTipo = (await _db.DossieVocalItens.AsNoTracking()
+                .Where(i => i.Ativo && secaoIds.Contains(i.SecaoId))
+                .Select(i => i.SecaoId)
+                .ToListAsync(ct))
+                .GroupBy(id => secaoTipo[id])
+                .ToDictionary(g => g.Key, g => g.Count());
+            var secoesPorTipo = secoes.GroupBy(s => s.DossieTipoId!.Value)
+                .ToDictionary(g => g.Key, g => g.Count());
+
+            return tipos.Select(t =>
+            {
+                var dto = Mapear(t);
+                dto.QuantidadeSecoes = secoesPorTipo.GetValueOrDefault(t.Id);
+                dto.QuantidadeItens = itensPorTipo.GetValueOrDefault(t.Id);
+                return dto;
+            }).ToList();
         }
 
         public async Task<DossieTipoDto> CriarTipoAsync(DossieTipoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
@@ -117,6 +136,149 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             tipo.Ativo = false;                         // RN10: exclusao logica
             await _db.SaveChangesAsync(ct);
         }
+
+        // =====================================================================
+        // FORMULARIO DO TIPO (CRI-013) -- secoes e itens LIVRES
+        // =====================================================================
+        public async Task<DossieTipoDto> CriarTipoComFormularioAsync(
+            DossieTipoComFormularioRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
+        {
+            Escopo.GarantirGestor(escopo);
+            var codigo = NormalizarCodigo(dto.Codigo);
+            if (codigo.Length == 0)
+                throw new ArgumentException("Informe o codigo do tipo de dossie (ex.: TECLADO).");
+            if (await _db.DossieTipos.AnyAsync(t => t.Codigo == codigo, ct))
+                throw new InvalidOperationException($"Ja existe um tipo de dossie com o codigo '{codigo}'.");
+
+            var categoria = NormalizarCategoriaCurso(dto.CategoriaCurso);
+            if (categoria.Length == 0)
+                throw new ArgumentException("Informe a categoria de curso que libera o tipo (ex.: Teclado).");
+
+            // Valida o formulario ANTES de gravar qualquer coisa: secoes sem
+            // item ou com nome vazio sao erro 400, nao tipo vazio no banco.
+            var secoes = ValidarFormulario(dto.Secoes);
+
+            var tipo = new DossieTipo
+            {
+                Codigo = codigo,
+                Nome = dto.Nome.Trim(),
+                TituloDocumento = Limpar(dto.TituloDocumento),
+                Descricao = Limpar(dto.Descricao),
+                CategoriaCurso = categoria,
+                // Um tipo NOVO nasce como DISPONIVEL quando tem formulario (para
+                // aparecer no "+ Novo dossie"). Sem formulario, so cadastra o tipo.
+                Disponivel = dto.Disponivel && secoes.Count > 0,
+                Ordem = dto.Ordem ?? (await _db.DossieTipos.MaxAsync(t => (int?)t.Ordem, ct) ?? 0) + 1,
+                Ativo = true
+            };
+            _db.DossieTipos.Add(tipo);
+            await _db.SaveChangesAsync(ct);
+
+            GravarSecoes(tipo.Id, secoes);
+            await _db.SaveChangesAsync(ct);
+            var criado = Mapear(await _db.DossieTipos.AsNoTracking().FirstAsync(t => t.Id == tipo.Id, ct));
+            criado.QuantidadeSecoes = secoes.Count;
+            criado.QuantidadeItens = secoes.Sum(s => s.Itens.Count);
+            return criado;
+        }
+
+        public async Task<DossieCatalogoDto> SalvarFormularioTipoAsync(
+            Guid id, DossieFormularioRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default)
+        {
+            Escopo.GarantirGestor(escopo);
+            var tipo = await _db.DossieTipos.FirstOrDefaultAsync(t => t.Id == id && t.Ativo, ct)
+                ?? throw new KeyNotFoundException($"Tipo de dossie {id} nao encontrado.");
+
+            // O VOCAL e o tipo base: o formulario dele e editado na propria dossie
+            // (secao/itens) e NAO por esta tela -- protege o documento existente.
+            if (tipo.Codigo == DossieVocalModelo.CodigoVocal)
+                throw new InvalidOperationException("O formulario do tipo VOCAL e editado na propria dossie e nao por esta tela.");
+
+            var secoes = ValidarFormulario(dto.Secoes);
+
+            // Substituir o formulario e LOGICO: as secoes/itens antigos viram
+            // Ativo=false (nada e apagado) e as respostas ja gravadas continuam
+            // existindo (celulas por (aluno, secao, item, conjunto)). Os dossies
+            // ativos do tipo nao sao reescritos.
+            var antigas = await _db.DossieVocalSecoes.Where(s => s.DossieTipoId == tipo.Id).ToListAsync(ct);
+            foreach (var s in antigas) s.Ativo = false;
+            await _db.SaveChangesAsync(ct);
+
+            GravarSecoes(tipo.Id, secoes);
+            if (secoes.Count > 0) tipo.Disponivel = true;
+            await _db.SaveChangesAsync(ct);
+
+            return await MontarCatalogoAsync(tipo, ct);
+        }
+
+        /// <summary>
+        /// Valida e normaliza o formulario enviado: cada secao precisa de nome e
+        /// de ao menos um item; os itens nao podem repetir nome dentro da secao
+        /// (comparacao sem caixa). Ordem segue a ordem da lista enviada.
+        /// </summary>
+        private static List<DossieSecaoNormalizada> ValidarFormulario(IEnumerable<DossieFormularioSecaoRequestDto>? secoes)
+        {
+            var saida = new List<DossieSecaoNormalizada>();
+            var ordem = 1;
+            foreach (var secao in secoes ?? Enumerable.Empty<DossieFormularioSecaoRequestDto>())
+            {
+                var nomeSecao = Limpar(secao.Nome);
+                if (nomeSecao is null)
+                    throw new ArgumentException("Toda sessao precisa de um nome.");
+                var itens = new List<DossieItemNormalizado>();
+                var nomes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var ordemItem = 1;
+                foreach (var item in secao.Itens ?? Enumerable.Empty<DossieFormularioItemRequestDto>())
+                {
+                    var nomeItem = Limpar(item.Nome);
+                    if (nomeItem is null)
+                        throw new ArgumentException($"Item sem nome na sessao '{nomeSecao}'.");
+                    if (!nomes.Add(nomeItem))
+                        throw new ArgumentException($"O item '{nomeItem}' aparece mais de uma vez na sessao '{nomeSecao}'.");
+                    itens.Add(new DossieItemNormalizado(nomeItem, Limpar(item.Descricao), Limpar(item.Sugestoes), ordemItem++));
+                }
+                if (itens.Count == 0)
+                    throw new ArgumentException($"A sessao '{nomeSecao}' precisa de ao menos um item.");
+
+                saida.Add(new DossieSecaoNormalizada(
+                    nomeSecao, Limpar(secao.Descricao), NormalizarTipo(secao.Tipo), ordem++, itens));
+            }
+            return saida;
+        }
+
+        private void GravarSecoes(Guid dossieTipoId, List<DossieSecaoNormalizada> secoes)
+        {
+            foreach (var s in secoes)
+            {
+                var secao = new DossieVocalSecao
+                {
+                    DossieTipoId = dossieTipoId,
+                    Nome = s.Nome,
+                    Descricao = s.Descricao,
+                    Tipo = s.Tipo,
+                    Ordem = s.Ordem,
+                    Ativo = true
+                };
+                _db.DossieVocalSecoes.Add(secao);
+                var ordem = 1;
+                foreach (var i in s.Itens)
+                {
+                    _db.DossieVocalItens.Add(new DossieVocalItem
+                    {
+                        Secao = secao,
+                        Nome = i.Nome,
+                        Descricao = i.Descricao,
+                        SugestoesCsv = i.Sugestoes,
+                        Ordem = i.Ordem,
+                        Ativo = true
+                    });
+                    ordem++;
+                }
+            }
+        }
+
+        private sealed record DossieItemNormalizado(string Nome, string? Descricao, string? Sugestoes, int Ordem);
+        private sealed record DossieSecaoNormalizada(string Nome, string? Descricao, string Tipo, int Ordem, List<DossieItemNormalizado> Itens);
 
         // =====================================================================
         // CATALOGO

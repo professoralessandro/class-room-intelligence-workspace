@@ -43,6 +43,22 @@ namespace ClassRoomIntelligence.Api.Controllers
         public async Task<ActionResult<DossieTipoDto>> CriarTipo([FromBody] DossieTipoRequestDto dto, CancellationToken ct)
             => Ok(await _service.CriarTipoAsync(dto, Escopo, ct));
 
+        /// <summary>
+        /// CRI-013: cria o tipo JA COM O FORMULARIO (secoes e itens livres, os
+        /// nomes sao do gestor). Tipo novo nasce com secoes proprias e nao
+        /// altera o VOCAL nem os dossies existentes.
+        /// </summary>
+        [HttpPost("tipos/com-formulario")]
+        public async Task<ActionResult<DossieTipoDto>> CriarTipoComFormulario(
+            [FromBody] DossieTipoComFormularioRequestDto dto, CancellationToken ct)
+            => Ok(await _service.CriarTipoComFormularioAsync(dto, Escopo, ct));
+
+        /// <summary>Substitui (logicamente) o formulario de um tipo existente.</summary>
+        [HttpPut("tipos/{id:guid}/formulario")]
+        public async Task<ActionResult<DossieCatalogoDto>> SalvarFormularioTipo(
+            Guid id, [FromBody] DossieFormularioRequestDto dto, CancellationToken ct)
+            => Ok(await _service.SalvarFormularioTipoAsync(id, dto, Escopo, ct));
+
         [HttpPut("tipos/{id:guid}")]
         public async Task<ActionResult<DossieTipoDto>> AtualizarTipo(Guid id, [FromBody] DossieTipoRequestDto dto, CancellationToken ct)
             => Ok(await _service.AtualizarTipoAsync(id, dto, Escopo, ct));

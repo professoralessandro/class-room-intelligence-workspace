@@ -487,6 +487,40 @@ export interface DossieTipo {
   disponivel: boolean;
   ordem: number;
   ativo: boolean;
+  /** Quantas sessoes (secoes) e itens o formulario do tipo tem hoje (CRI-013). */
+  quantidadeSecoes?: number;
+  quantidadeItens?: number;
+}
+
+/** Item LIVRE do formulario de um tipo (CRI-013): nome, instrucao e sugestoes. */
+export interface DossieFormularioItemPayload {
+  nome: string;
+  descricao?: string | null;
+  sugestoes?: string | null;
+}
+
+/**
+ * Uma SESSAO do formulario de um tipo (CRI-013). O nome e a exposicao sao
+ * escolhidos pelo gestor. `tipo`: ESCALA (1..5/N/A) | MEDIDAS (valor livre) |
+ * REGISTROS (grave/aguda).
+ */
+export interface DossieFormularioSecaoPayload {
+  nome: string;
+  descricao?: string | null;
+  tipo: 'ESCALA' | 'MEDIDAS' | 'REGISTROS';
+  itens: DossieFormularioItemPayload[];
+}
+
+/** Corpo do POST de tipo COMPLETO (dados + formulario). */
+export interface DossieTipoComFormularioPayload {
+  codigo: string;
+  nome: string;
+  tituloDocumento?: string | null;
+  descricao?: string | null;
+  categoriaCurso: string;
+  disponivel: boolean;
+  ordem?: number | null;
+  secoes: DossieFormularioSecaoPayload[];
 }
 
 /** Uma opcao de "Novo dossie": tipo de dossie x curso do aluno. */

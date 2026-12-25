@@ -173,6 +173,23 @@ namespace ClassRoomIntelligence.Application.Interfaces
         Task<DossieTipoDto> AtualizarTipoAsync(Guid id, DossieTipoRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
         Task RemoverTipoAsync(Guid id, EscopoUsuario escopo, CancellationToken ct = default);
 
+        // ---- criacao/edicao do FORMULARIO de um tipo (CRI-013) ----
+
+        /// <summary>
+        /// Cria um TIPO ja com o formulario: secoes e itens livres. Tipo novo
+        /// nasce com secoes PROPIAS -- nao toca no VOCAL nem nos dossies
+        /// existentes. Salvo quando <see cref="DossieTipoComFormularioRequestDto.Disponivel"/>.
+        /// </summary>
+        Task<DossieTipoDto> CriarTipoComFormularioAsync(DossieTipoComFormularioRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+
+        /// <summary>
+        /// Substitui o FORMULARIO (secoes e itens) de um tipo existente. O tipo
+        /// VOCAL e protegido (o formulario dele e editado na propria dossie).
+        /// Dossies ativos do tipo nao sao alterados: os valores sao celulas por
+        /// (secao, item, conjunto) e as respostas ja gravadas nunca sao apagadas aqui.
+        /// </summary>
+        Task<DossieCatalogoDto> SalvarFormularioTipoAsync(Guid id, DossieFormularioRequestDto dto, EscopoUsuario escopo, CancellationToken ct = default);
+
         // ---- catalogo (secoes, parametros e conjuntos da grade) ----
 
         /// <summary>

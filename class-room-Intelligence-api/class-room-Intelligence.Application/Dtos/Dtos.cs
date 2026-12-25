@@ -1204,9 +1204,12 @@ namespace ClassRoomIntelligence.Application.Dtos
         public bool Disponivel { get; set; }
         public int Ordem { get; set; }
         public bool Ativo { get; set; }
+        /// <summary>Quantas sessoes (secoes) e itens o formulario do tipo tem hoje.</summary>
+        public int QuantidadeSecoes { get; set; }
+        public int QuantidadeItens { get; set; }
     }
 
-    public sealed class DossieTipoRequestDto
+    public class DossieTipoRequestDto
     {
         [Required, MaxLength(40)]
         public string Codigo { get; set; } = string.Empty;
@@ -1220,6 +1223,62 @@ namespace ClassRoomIntelligence.Application.Dtos
         public string CategoriaCurso { get; set; } = string.Empty;
         public bool Disponivel { get; set; } = true;
         public int? Ordem { get; set; }
+    }
+
+    // =========================================================================
+    // FORMULARIO DO TIPO DE DOSSIE (CRI-013) -- secoes e itens LIVRES
+    // =========================================================================
+    /// <summary>
+    /// Um ITEM (linha/campo) que o gestor digita para uma secao do formulario
+    /// de um tipo. Tudo e livre: nome, descricao (instrucao) e sugestoes do
+    /// autocomplete. O nome e obrigatorio; o resto e opcional.
+    /// </summary>
+    public sealed class DossieFormularioItemRequestDto
+    {
+        [Required, MaxLength(200)]
+        public string Nome { get; set; } = string.Empty;
+
+        [MaxLength(1000)]
+        public string? Descricao { get; set; }
+
+        /// <summary>Sugestoes do autocomplete, separadas por virgula (opcional).</summary>
+        [MaxLength(2000)]
+        public string? Sugestoes { get; set; }
+    }
+
+    /// <summary>
+    /// Uma SESSAO (secao) do formulario. O nome e o titulo que aparece no
+    /// documento ("1. Identificacao do cantor" e so um exemplo; o gestor nomeia
+    /// livremente). <see cref="Tipo"/> define como os itens sao EXPOSTOS:
+    ///   ESCALA    -> grade 1..5 / N/A centrada na escala pedagogica;
+    ///   MEDIDAS   -> grade de valor livre (texto/numero);
+    ///   REGISTROS -> registros (grave/aguda) com oitava.
+    /// </summary>
+    public sealed class DossieFormularioSecaoRequestDto
+    {
+        [Required, MaxLength(150)]
+        public string Nome { get; set; } = string.Empty;
+
+        [MaxLength(1000)]
+        public string? Descricao { get; set; }
+
+        /// <summary>ESCALA | MEDIDAS | REGISTROS. Vazio = MEDIDAS.</summary>
+        [MaxLength(20)]
+        public string? Tipo { get; set; }
+
+        public List<DossieFormularioItemRequestDto> Itens { get; set; } = new();
+    }
+
+    /// <summary>So o FORMULARIO (secoes e itens) de um tipo existente.</summary>
+    public sealed class DossieFormularioRequestDto
+    {
+        public List<DossieFormularioSecaoRequestDto> Secoes { get; set; } = new();
+    }
+
+    /// <summary>Corpo do POST de tipo COMPLETO: dados do tipo + formulario.</summary>
+    public sealed class DossieTipoComFormularioRequestDto : DossieTipoRequestDto
+    {
+        public List<DossieFormularioSecaoRequestDto> Secoes { get; set; } = new();
     }
 
     /// <summary>Corpo do POST (criar dossie de um aluno num curso).</summary>

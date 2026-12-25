@@ -15,6 +15,8 @@ import {
   DossieSessao,
   DossieSessaoPayload,
   DossieTipo,
+  DossieFormularioSecaoPayload,
+  DossieTipoComFormularioPayload,
   DossieVocal,
   DossieVocalPayload,
   FormularioAulaPainel,
@@ -210,6 +212,14 @@ export class ApiService {
     return this.http.get<DossieTipo[]>(`${base}/dossies-vocais/tipos`, {
       params: new HttpParams().set('somenteDisponiveis', somenteDisponiveis),
     });
+  }
+  /** CRI-013: cria o tipo JA com o formulario (sessoes e itens livres). */
+  criarTipoDossieComFormulario(payload: DossieTipoComFormularioPayload) {
+    return this.http.post<DossieTipo>(`${base}/dossies-vocais/tipos/com-formulario`, payload);
+  }
+  /** CRI-013: substitui (logicamente) o formulario de um tipo existente. */
+  salvarFormularioDossieTipo(id: Guid, secoes: DossieFormularioSecaoPayload[]) {
+    return this.http.put<DossieCatalogo>(`${base}/dossies-vocais/tipos/${id}/formulario`, { secoes });
   }
   /** Catalogo dinamico do tipo de dossie: secoes, parametros e conjuntos (colunas). */
   obterCatalogoDossie(dossieTipoId?: Guid | null) {

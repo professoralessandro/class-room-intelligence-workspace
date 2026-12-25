@@ -20,6 +20,7 @@ import {
   Guid,
 } from '../../core/models';
 import { AutocompleteInputComponent } from '../../shared/autocomplete-input.component';
+import { DossieTiposComponent } from './dossie-tipos.component';
 
 /** Tipo de conjunto de uma secao: escala 1..5/N/A, valor livre ou registro (grave/aguda). */
 type Modo = 'escala' | 'medidas' | 'registros';
@@ -44,20 +45,31 @@ type Modo = 'escala' | 'medidas' | 'registros';
 @Component({
   selector: 'app-dossies',
   standalone: true,
-  imports: [FormsModule, AutocompleteInputComponent],
+  imports: [FormsModule, AutocompleteInputComponent, DossieTiposComponent],
   template: `
     <div class="stack dossie-pagina">
+      @if (!verTipos()) {
       <header class="between no-print">
         <div>
           <h1>Dossie</h1>
           <p class="muted">Formularios de acompanhamento do aluno. Documento interno: o aluno nao visualiza.</p>
         </div>
-        <button class="btn btn-primary" type="button" (click)="abrirNovo()">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-          Novo dossie
-        </button>
+        <div class="row wrap">
+          <button class="btn btn-ghost" type="button" (click)="abrirTipos()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2"/></svg>
+            Tipos de dossie
+          </button>
+          <button class="btn btn-primary" type="button" (click)="abrirNovo()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Novo dossie
+          </button>
+        </div>
       </header>
+      }
 
+      @if (verTipos()) {
+        <app-dossie-tipos (fechar)="fecharTipos()" (atualizado)="aoAtualizarTipos()" />
+      } @else {
       @if (erro()) { <div class="alert alert-erro no-print" role="alert">{{ erro() }}</div> }
       @if (aviso()) { <div class="alert alert-ok no-print" role="status">{{ aviso() }}</div> }
 
@@ -378,10 +390,11 @@ type Modo = 'escala' | 'medidas' | 'registros';
           </article>
         }
       }
+      }
     </div>
 
     <!-- MODAL: NOVO DOSSIE -->
-    @if (novoAberto()) {
+    @if (!verTipos() && novoAberto()) {
       <div class="overlay no-print" (click)="fecharNovo()"></div>
       <aside class="modal no-print" role="dialog" aria-modal="true" aria-labelledby="titulo-novo-dossie">
         <div class="between">
@@ -524,6 +537,11 @@ export class DossiesComponent {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
   readonly auth = inject(AuthService);
+
+  // tela de Tipos de dossie (CRI-013): aberta pelo botao no cabecalho,
+  // apenas para ADMIN/PROFESSOR (a rota ja e do professorGuard; o servidor
+  // tambem responde 403 para ALUNO).
+  readonly verTipos = signal(false);
 
   readonly dossies = signal<DossieResumo[]>([]);
   readonly carregando = signal(true);
@@ -917,6 +935,20 @@ export class DossiesComponent {
 
   private recarregarCatalogo(): void {
     this.carregarCatalogo();
+  }
+
+  abrirTipos(): void {
+    this.verTipos.set(true);
+  }
+
+  fecharTipos(): void {
+    this.verTipos.set(false);
+  }
+
+  /** Um tipo foi criado/alterado: a lista de dossies e os tipos recarregam. */
+  aoAtualizarTipos(): void {
+    this.carregarTipos();
+    this.carregarLista();
   }
 
   // ---------------- modal novo dossie ----------------
