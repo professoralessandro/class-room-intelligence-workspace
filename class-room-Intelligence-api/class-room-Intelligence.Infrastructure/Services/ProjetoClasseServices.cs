@@ -517,6 +517,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 {
                     Id = c.Id, ProjetoId = c.ProjetoId, ProjetoNome = c.Projeto!.Nome,
                     Nome = c.Nome, Ano = c.Ano, Semestre = c.Semestre, Turno = c.Turno,
+                    QuantidadeMaximaAlunos = c.QuantidadeMaximaAlunos,
                     Ativo = c.Ativo,
                     QuantidadeAlunos = c.Matriculas.Count(m => m.Ativo)
                 })
@@ -534,6 +535,7 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 {
                     Id = c.Id, ProjetoId = c.ProjetoId, ProjetoNome = c.Projeto!.Nome,
                     Nome = c.Nome, Ano = c.Ano, Semestre = c.Semestre, Turno = c.Turno,
+                    QuantidadeMaximaAlunos = c.QuantidadeMaximaAlunos,
                     Ativo = c.Ativo,
                     QuantidadeAlunos = c.Matriculas.Count(m => m.Ativo)
                 })
@@ -554,10 +556,12 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
             // RN101: o turnover e rotulo opcional; a unicidade e do NOME dentro do
             // curso -- o mesmo curso pode ter N turmas (Manha, Noite, 1o/2o semestre).
+            // RN108: QuantidadeMaximaAlunos nulo = ILIMITADA.
             var classe = new Classe
             {
                 ProjetoId = dto.ProjetoId, Nome = nome, Ano = Limpar(dto.Ano),
-                Semestre = Limpar(dto.Semestre), Turno = Limpar(dto.Turno)
+                Semestre = Limpar(dto.Semestre), Turno = Limpar(dto.Turno),
+                QuantidadeMaximaAlunos = ValidarLimite(dto.QuantidadeMaximaAlunos, 0)
             };
             _db.Classes.Add(classe);
             await _db.SaveChangesAsync(ct);
@@ -568,7 +572,8 @@ namespace ClassRoomIntelligence.Infrastructure.Services
             {
                 Id = classe.Id, ProjetoId = classe.ProjetoId, ProjetoNome = projetoNome,
                 Nome = classe.Nome, Ano = classe.Ano, Semestre = classe.Semestre,
-                Turno = classe.Turno, Ativo = true
+                Turno = classe.Turno, QuantidadeMaximaAlunos = classe.QuantidadeMaximaAlunos,
+                Ativo = true
             };
         }
 
@@ -585,20 +590,24 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 throw new InvalidOperationException("Ja existe uma turma com este nome neste curso.");  // -> 409
 
             // O CURSO da turma nao muda na edicao (mover mudaria meses de historico).
+            var qtd = await _db.Matriculas.CountAsync(m => m.ClasseId == classeId && m.Ativo, ct);
             classe.Nome = nome;
             classe.Ano = Limpar(dto.Ano);
             classe.Semestre = Limpar(dto.Semestre);
             classe.Turno = Limpar(dto.Turno);
+            // RN108: novo limite (nulo = ilimitado); nao pode ficar abaixo de quem
+            // ja esta matriculado (senao a turma nasceria "lotada").
+            classe.QuantidadeMaximaAlunos = ValidarLimite(dto.QuantidadeMaximaAlunos, qtd);
             await _db.SaveChangesAsync(ct);
 
             var projetoNome = await _db.Projetos.AsNoTracking()
                 .Where(p => p.Id == classe.ProjetoId).Select(p => p.Nome).FirstOrDefaultAsync(ct);
-            var qtd = await _db.Matriculas.CountAsync(m => m.ClasseId == classeId && m.Ativo, ct);
             return new ClasseDto
             {
                 Id = classe.Id, ProjetoId = classe.ProjetoId, ProjetoNome = projetoNome,
                 Nome = classe.Nome, Ano = classe.Ano, Semestre = classe.Semestre,
-                Turno = classe.Turno, Ativo = true, QuantidadeAlunos = qtd
+                Turno = classe.Turno, QuantidadeMaximaAlunos = classe.QuantidadeMaximaAlunos,
+                Ativo = true, QuantidadeAlunos = qtd
             };
         }
 
@@ -661,6 +670,20 @@ namespace ClassRoomIntelligence.Infrastructure.Services
                 throw new InvalidOperationException(
                     $"O aluno ja esta na turma '{outraTurmaDoMesmoCurso}' deste curso. " +
                     "Desmatricule-o dessa turma antes de matricula-lo em outra do mesmo curso.");  // -> 409
+
+            // RN109: LIMITE DE ALUNOS da turma. Limite nulo = ilimitada. Quando
+            // ha limite, o numero de matriculas ATIVAS nao pode alcancar o maximo
+            // (a matricula que passaria do limite e recusada com 409).
+            var limite = await _db.Classes.AsNoTracking()
+                .Where(c => c.Id == classeId).Select(c => c.QuantidadeMaximaAlunos).FirstAsync(ct);
+            if (limite.HasValue)
+            {
+                var ativos = await _db.Matriculas.CountAsync(m => m.ClasseId == classeId && m.Ativo, ct);
+                if (ativos >= limite.Value)
+                    throw new InvalidOperationException(
+                        $"A turma esta lotada ({ativos} de {limite.Value} alunos). " +
+                        "Aumente o limite da turma ou desmatricule alguem para matricular.");  // -> 409
+            }
 
             _db.Matriculas.Add(new Matricula { ClasseId = classeId, AlunoId = alunoId });
             await _db.SaveChangesAsync(ct);
@@ -725,5 +748,20 @@ namespace ClassRoomIntelligence.Infrastructure.Services
 
         private static string? Limpar(string? valor) =>
             string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
+
+        /// <summary>
+        /// RN108: valida o limite de alunos. NULO = ilimitado; preenchido precisa
+        /// ser >= 1 e >= o que ja esta matriculado (<paramref name="matriculados"/>).
+        /// </summary>
+        private static int? ValidarLimite(int? limite, int matriculados)
+        {
+            if (limite is null) return null;
+            if (limite.Value < 1)
+                throw new ArgumentException("A quantidade de alunos da turma precisa ser de pelo menos 1 (ou vazia para ilimitado).");
+            if (limite.Value < matriculados)
+                throw new ArgumentException(
+                    $"A turma ja tem {matriculados} aluno(s). O limite nao pode ser menor que isso.");
+            return limite.Value;
+        }
     }
 }

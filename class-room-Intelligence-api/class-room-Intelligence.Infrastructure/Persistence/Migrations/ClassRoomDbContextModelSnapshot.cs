@@ -381,6 +381,9 @@ namespace class_room_Intelligence.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ProjetoId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("QuantidadeMaximaAlunos")
+                        .HasColumnType("int");
+
                     b.Property<string>("Semestre")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");

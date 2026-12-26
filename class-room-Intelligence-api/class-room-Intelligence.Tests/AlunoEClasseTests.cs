@@ -303,6 +303,139 @@ namespace ClassRoomIntelligence.Tests
             Assert.True(naTurmaA.Single(a => a.Id == c.AlunoId).NestaTurma);
         }
 
+        // =====================================================================
+        // CRI-015 -- limMax de alunos por turma (ou ILIMITADO)
+        // =====================================================================
+
+        [Fact]
+        public async Task Turma_sem_limite_e_ilimitada_e_aceita_qualquer_quantidade()
+        {
+            await using var db = _banco.NovoContexto();
+            var c = await Cenario.CriarAsync(db);
+            var classeService = new ClasseService(db);
+
+            var turma = await classeService.CriarAsync(new ClasseRequestDto
+            {
+                ProjetoId = c.ProjetoId, Nome = $"Turma Ilimitada {Guid.NewGuid():N}"
+            }, c.EscopoProfessor);
+
+            Assert.True(turma.Ilimitada);
+            Assert.Null(turma.QuantidadeMaximaAlunos);
+            Assert.Null(turma.VagasDisponiveis);
+
+            // Nao recusa por limite: um aluno fora da turma A entra na ilimitada.
+            await classeService.MatricularAsync(turma.Id, c.OutroAlunoId, c.EscopoProfessor);
+            var lida = (await classeService.ListarAsync(c.ProjetoId, c.EscopoProfessor)).Single(t => t.Id == turma.Id);
+            Assert.Equal(1, lida.QuantidadeAlunos);
+            Assert.Null(lida.VagasDisponiveis);
+        }
+
+        /// <summary>Cria um aluno novo (livre de turma) para os testes de limite.</summary>
+        private static async Task<Guid> NovoAlunoAsync(ClassRoomIntelligence.Infrastructure.Persistence.ClassRoomDbContext db)
+        {
+            var u = new ClassRoomIntelligence.Domain.Entities.Usuarios.Usuario
+            {
+                Nome = $"Aluno Limite {Guid.NewGuid():N}",
+                Email = $"limite{Guid.NewGuid():N}@teste.local",
+                Perfil = "ALUNO", SenhaHash = "x", Ativo = true
+            };
+            db.Usuarios.Add(u);
+            await db.SaveChangesAsync();
+            return u.Id;
+        }
+
+        [Fact]
+        public async Task Turma_com_limite_recusa_matricula_quando_lotada()
+        {
+            await using var db = _banco.NovoContexto();
+            var c = await Cenario.CriarAsync(db);
+            var classeService = new ClasseService(db);
+            var aluno1 = await NovoAlunoAsync(db);
+            var aluno2 = await NovoAlunoAsync(db);
+
+            var turma = await classeService.CriarAsync(new ClasseRequestDto
+            {
+                ProjetoId = c.ProjetoId, Nome = $"Turma Limite 1 {Guid.NewGuid():N}", QuantidadeMaximaAlunos = 1
+            }, c.EscopoProfessor);
+            Assert.False(turma.Ilimitada);
+            Assert.Equal(1, turma.QuantidadeMaximaAlunos);
+            Assert.Equal(1, turma.VagasDisponiveis);
+
+            await classeService.MatricularAsync(turma.Id, aluno1, c.EscopoProfessor);
+            var lotada = (await classeService.ListarAsync(c.ProjetoId, c.EscopoProfessor)).Single(t => t.Id == turma.Id);
+            Assert.Equal(0, lotada.VagasDisponiveis);
+
+            // O segundo aluno e recusado (409): a turma esta lotada.
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => classeService.MatricularAsync(turma.Id, aluno2, c.EscopoProfessor));
+        }
+
+        [Fact]
+        public async Task Limite_de_alunos_nao_pode_ser_menor_que_os_ja_matriculados()
+        {
+            await using var db = _banco.NovoContexto();
+            var c = await Cenario.CriarAsync(db);
+            var classeService = new ClasseService(db);
+
+            // A Turma A do cenario tem 1 aluno ativo.
+            await Assert.ThrowsAsync<ArgumentException>(() => classeService.AtualizarAsync(c.ClasseId, new ClasseRequestDto
+            {
+                ProjetoId = c.ProjetoId, Nome = "Turma A", QuantidadeMaximaAlunos = 0
+            }, c.EscopoProfessor));
+
+            // Reduzir para 1 pode (bate exatamente com o matriculado); subir para 5 pode.
+            var ok = await classeService.AtualizarAsync(c.ClasseId, new ClasseRequestDto
+            {
+                ProjetoId = c.ProjetoId, Nome = "Turma A", QuantidadeMaximaAlunos = 1
+            }, c.EscopoProfessor);
+            Assert.Equal(1, ok.QuantidadeMaximaAlunos);
+            Assert.Equal(0, ok.VagasDisponiveis);
+
+            // Tornar ILIMITADA de novo (nulo) tambem pode.
+            var ilimitada = await classeService.AtualizarAsync(c.ClasseId, new ClasseRequestDto
+            {
+                ProjetoId = c.ProjetoId, Nome = "Turma A", QuantidadeMaximaAlunos = null
+            }, c.EscopoProfessor);
+            Assert.True(ilimitada.Ilimitada);
+        }
+
+        [Fact]
+        public async Task Limite_invalido_zero_e_recusado_na_criacao()
+        {
+            await using var db = _banco.NovoContexto();
+            var c = await Cenario.CriarAsync(db);
+            var classeService = new ClasseService(db);
+
+            await Assert.ThrowsAsync<ArgumentException>(() => classeService.CriarAsync(new ClasseRequestDto
+            {
+                ProjetoId = c.ProjetoId, Nome = $"Turma Zero {Guid.NewGuid():N}", QuantidadeMaximaAlunos = 0
+            }, c.EscopoProfessor));
+        }
+
+        [Fact]
+        public async Task Desmatricular_libera_vaga_na_turma_com_limite()
+        {
+            await using var db = _banco.NovoContexto();
+            var c = await Cenario.CriarAsync(db);
+            var classeService = new ClasseService(db);
+            var aluno1 = await NovoAlunoAsync(db);
+            var aluno2 = await NovoAlunoAsync(db);
+
+            var turma = await classeService.CriarAsync(new ClasseRequestDto
+            {
+                ProjetoId = c.ProjetoId, Nome = $"Turma Vaga {Guid.NewGuid():N}", QuantidadeMaximaAlunos = 1
+            }, c.EscopoProfessor);
+            await classeService.MatricularAsync(turma.Id, aluno1, c.EscopoProfessor);
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => classeService.MatricularAsync(turma.Id, aluno2, c.EscopoProfessor));
+
+            await classeService.DesmatricularAsync(turma.Id, aluno1, c.EscopoProfessor);
+            await classeService.MatricularAsync(turma.Id, aluno2, c.EscopoProfessor);
+            var lida = (await classeService.ListarAsync(c.ProjetoId, c.EscopoProfessor)).Single(t => t.Id == turma.Id);
+            Assert.Equal(1, lida.QuantidadeAlunos);
+            Assert.Equal(0, lida.VagasDisponiveis);
+        }
+
         [Fact]
         public async Task Listar_todas_traz_as_turmas_dos_cursos_do_professor()
         {

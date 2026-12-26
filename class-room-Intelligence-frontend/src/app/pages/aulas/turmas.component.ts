@@ -67,7 +67,16 @@ import { AlunoElegivel, AlunoResumo, Classe, ClassePayload, Guid, Projeto } from
                         @if (t.ano) { {{ t.ano }} }@if (t.semestre) { · {{ t.semestre }}o semestre }
                       </span>
                     </div>
-                    <span class="badge badge-brand">{{ t.quantidadeAlunos }} aluno(s)</span>
+                    <div class="col-direita">
+                      <span class="badge badge-brand">{{ t.quantidadeAlunos }} aluno(s)</span>
+                      <span class="muted small">
+                        @if (t.ilimitada || t.quantidadeMaximaAlunos == null) {
+                          Vagas ilimitadas
+                        } @else {
+                          Limite: {{ t.quantidadeMaximaAlunos }} · {{ t.vagasDisponiveis }} vaga(s)
+                        }
+                      </span>
+                    </div>
                   </div>
                   <div class="row wrap" style="margin-top:.6rem">
                     <button class="btn btn-ghost btn-sm" type="button" (click)="abrirAlunos(t)">Alunos</button>
@@ -116,12 +125,17 @@ import { AlunoElegivel, AlunoResumo, Classe, ClassePayload, Guid, Projeto } from
           <p class="muted small">
             O aluno aparece vinculado ao curso. Se ja estiver em outra turma deste curso, precisa ser removido de la antes.
           </p>
+          @if (turmaLotada()) {
+            <div class="alert alert-erro" role="status">
+              <span>Turma lotada ({{ alunos().length }} de {{ t.quantidadeMaximaAlunos }} alunos). Aumente o limite em <b>Editar</b> ou remova um aluno para abrir vaga.</span>
+            </div>
+          }
           @if (elegiveis().length === 0) {
             <p class="muted small">Nenhum aluno vinculado a este curso.</p>
           } @else {
             <div class="lista-elegiveis">
               @for (a of elegiveis(); track a.id) {
-                <div class="elegivel" [class.bloqueado]="!!a.outraTurma || a.nestaTurma">
+                <div class="elegivel" [class.bloqueado]="!!a.outraTurma || a.nestaTurma || turmaLotada()">
                   <span class="grow">
                     <strong class="small">{{ a.nome }}</strong>
                     <small class="muted" style="display:block">{{ a.email }}</small>
@@ -129,7 +143,7 @@ import { AlunoElegivel, AlunoResumo, Classe, ClassePayload, Guid, Projeto } from
                     @else if (a.outraTurma) { <small class="badge badge-danger">ja esta em: {{ a.outraTurma }}</small> }
                   </span>
                   <button class="btn btn-primary btn-sm" type="button" (click)="matricular(a)"
-                          [disabled]="!!a.outraTurma || a.nestaTurma || processando()">
+                          [disabled]="!!a.outraTurma || a.nestaTurma || turmaLotada() || processando()">
                     Matricular
                   </button>
                 </div>
@@ -184,6 +198,25 @@ import { AlunoElegivel, AlunoResumo, Classe, ClassePayload, Guid, Projeto } from
             </label>
           </div>
 
+          <!-- CRI-015: quantidade maxima de alunos (vacia = ILIMITADA) -->
+          <div class="campo-limite">
+            <label class="opcao-check">
+              <input type="checkbox" [ngModel]="ilimitada()" (ngModelChange)="marcarIlimitada($event)" />
+              Turma ilimitada (sem numero maximo de alunos)
+            </label>
+            @if (!ilimitada()) {
+              <label class="campo" style="max-width:220px;margin-top:.35rem">
+                <span>Quantidade maxima de alunos *</span>
+                <input class="input" type="number" min="1" step="1"
+                       [ngModel]="limiteAlunos()" (ngModelChange)="limiteAlunos.set($event)"
+                       placeholder="Ex.: 20" aria-label="Quantidade maxima de alunos" />
+                @if (editandoId()) {
+                  <small class="muted">Nao pode ser menor que os alunos ja matriculados.</small>
+                }
+              </label>
+            }
+          </div>
+
           <div class="row" style="justify-content:flex-end;margin-top:1rem">
             <button class="btn btn-ghost btn-sm" type="button" (click)="fecharForm()">Cancelar</button>
             <button class="btn btn-primary btn-sm" type="button" (click)="salvar()" [disabled]="salvando()">
@@ -197,6 +230,9 @@ import { AlunoElegivel, AlunoResumo, Classe, ClassePayload, Guid, Projeto } from
   styles: [`
     .grupo-curso { display: flex; flex-direction: column; gap: .5rem; margin-bottom: 1.25rem; }
     .turma-card { display: flex; flex-direction: column; gap: .35rem; }
+    .col-direita { display: flex; flex-direction: column; align-items: flex-end; gap: .2rem; text-align: right; }
+    .campo-limite { margin: .2rem 0 .5rem; }
+    .opcao-check { display: inline-flex; align-items: center; gap: .45rem; font-size: .84rem; cursor: pointer; }
     .sec-titulo { font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); margin: 1rem 0 .4rem; }
     .campo { display: flex; flex-direction: column; gap: .25rem; margin-bottom: .55rem; }
     .campo > span { font-size: .74rem; font-weight: 600; color: var(--ink-2); }
@@ -264,6 +300,16 @@ export class TurmasComponent {
   readonly turno = signal('');
   readonly ano = signal('');
   readonly semestre = signal('');
+  // CRI-015: ilimitada (checkbox) OU quantidade maxima de alunos (numero >= 1).
+  readonly ilimitada = signal(true);
+  readonly limiteAlunos = signal<number | null>(null);
+
+  /** Turma do drawer de alunos ja atingiu o limite (RN109). */
+  readonly turmaLotada = computed(() => {
+    const t = this.turmaAlunos();
+    if (!t || t.ilimitada || t.quantidadeMaximaAlunos == null) return false;
+    return t.quantidadeMaximaAlunos > 0 && this.alunos().length >= t.quantidadeMaximaAlunos;
+  });
 
   constructor() {
     this.carregar();
@@ -291,6 +337,9 @@ export class TurmasComponent {
     this.turno.set('');
     this.ano.set(String(new Date().getFullYear()));
     this.semestre.set('');
+    // Padrao de turma nova: ILIMITADA (o gestor pode marcar um limite).
+    this.ilimitada.set(true);
+    this.limiteAlunos.set(null);
     this.formAberto.set(true);
   }
 
@@ -302,7 +351,15 @@ export class TurmasComponent {
     this.turno.set(t.turno ?? '');
     this.ano.set(t.ano ?? '');
     this.semestre.set(t.semestre ?? '');
+    const ilimitada = t.ilimitada || t.quantidadeMaximaAlunos == null;
+    this.ilimitada.set(ilimitada);
+    this.limiteAlunos.set(ilimitada ? null : (t.quantidadeMaximaAlunos ?? null));
     this.formAberto.set(true);
+  }
+
+  marcarIlimitada(marcada: boolean): void {
+    this.ilimitada.set(marcada);
+    if (marcada) this.limiteAlunos.set(null);
   }
 
   fecharForm(): void {
@@ -315,12 +372,24 @@ export class TurmasComponent {
     if (!projetoId) { this.erroForm.set('Escolha o curso da turma.'); return; }
     if (!nome) { this.erroForm.set('Informe o nome da turma.'); return; }
 
+    // CRI-015: limite nulo = ilimitada; preenchido precisa ser >= 1.
+    let limite: number | null = null;
+    if (!this.ilimitada()) {
+      const v = this.limiteAlunos();
+      if (v == null || !Number.isFinite(Number(v)) || Number(v) < 1) {
+        this.erroForm.set('Informe a quantidade maxima de alunos (>= 1) ou marque "Turma ilimitada".');
+        return;
+      }
+      limite = Math.trunc(Number(v));
+    }
+
     const payload: ClassePayload = {
       projetoId,
       nome,
       turno: this.turno().trim() || null,
       ano: this.ano().trim() || null,
       semestre: this.semestre().trim() || null,
+      quantidadeMaximaAlunos: limite,
     };
 
     this.salvando.set(true);
@@ -366,7 +435,14 @@ export class TurmasComponent {
 
   private carregarAlunos(classeId: Guid): void {
     this.api.listarAlunosDaClasse(classeId).subscribe({
-      next: (a) => this.alunos.set(a),
+      next: (a) => {
+        this.alunos.set(a);
+        // Mantem a turma do drawer sincronizada (quantidade/limite atuais).
+        const atual = this.turmaAlunos();
+        if (atual && atual.id === classeId) {
+          this.turmaAlunos.set({ ...atual, quantidadeAlunos: a.length });
+        }
+      },
       error: (e) => this.erro.set(mensagemErro(e)),
     });
     this.api.listarAlunosElegiveis(classeId).subscribe({
@@ -377,7 +453,7 @@ export class TurmasComponent {
 
   matricular(a: AlunoElegivel): void {
     const t = this.turmaAlunos();
-    if (!t || a.outraTurma || a.nestaTurma) return;
+    if (!t || a.outraTurma || a.nestaTurma || this.turmaLotada()) return;
     this.processando.set(true);
     this.api.matricular(t.id, a.id).subscribe({
       next: () => {

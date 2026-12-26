@@ -95,19 +95,27 @@ export interface Classe {
   semestre?: string | null;
   /** Turno da turma (ex.: "Manha", "Tarde", "Noite"). Opcional (CRI-014). */
   turno?: string | null;
+  /** Quantidade maxima de alunos; nulo = ILIMITADA (CRI-015). */
+  quantidadeMaximaAlunos?: number | null;
+  /** True quando a turma aceita qualquer numero de alunos (limite nulo). */
+  ilimitada?: boolean;
+  /** Vagas que ainda existem; nulo = ilimitada. */
+  vagasDisponiveis?: number | null;
   ativo: boolean;
   quantidadeAlunos: number;
   /** Nome do curso (o backend preenche nas listagens de turmas). */
   projetoNome?: string;
 }
 
-/** Corpo de criacao/edicao de turma (CRI-014). */
+/** Corpo de criacao/edicao de turma (CRI-014 / CRI-015). */
 export interface ClassePayload {
   projetoId: Guid;
   nome: string;
   ano?: string | null;
   semestre?: string | null;
   turno?: string | null;
+  /** Quantidade maxima de alunos; nulo = ILIMITADA. */
+  quantidadeMaximaAlunos?: number | null;
 }
 
 export interface AlunoResumo {

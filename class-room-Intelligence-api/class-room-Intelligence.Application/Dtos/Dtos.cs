@@ -146,6 +146,13 @@ namespace ClassRoomIntelligence.Application.Dtos
         /// <summary>Turno opcional (ex.: "Manha", "Tarde", "Noite").</summary>
         [MaxLength(30)]
         public string? Turno { get; set; }
+
+        /// <summary>
+        /// Quantidade maxima de alunos da turma (CRI-015). NULO = ILIMITADA.
+        /// Preenchida nao pode ser menor que 1 nem que os alunos ja matriculados.
+        /// </summary>
+        [Range(1, 100000, ErrorMessage = "A quantidade de alunos deve ser de 1 a 100.000 (ou deixe vazio para ilimitado).")]
+        public int? QuantidadeMaximaAlunos { get; set; }
     }
 
     public sealed class ClasseDto
@@ -158,6 +165,14 @@ namespace ClassRoomIntelligence.Application.Dtos
         public string? Ano { get; set; }
         public string? Semestre { get; set; }
         public string? Turno { get; set; }
+        /// <summary>Quantidade maxima de alunos; nulo = ILIMITADA (CRI-015).</summary>
+        public int? QuantidadeMaximaAlunos { get; set; }
+        /// <summary>True quando a turma aceita qualquer numero de alunos (limite nulo).</summary>
+        public bool Ilimitada => QuantidadeMaximaAlunos is null;
+        /// <summary>Quantas vagas ainda existem; nulo = ilimitada. Nunca negativo.</summary>
+        public int? VagasDisponiveis => QuantidadeMaximaAlunos is int max
+            ? Math.Max(0, max - QuantidadeAlunos)
+            : null;
         public bool Ativo { get; set; }
         public int QuantidadeAlunos { get; set; }
     }

@@ -105,6 +105,8 @@ Noite**, ou **1º/2º semestre**) e o **aluno não se repete no mesmo curso**. G
 | RN102 | Só ADMIN/PROFESSOR (escopo por curso); ALUNO → `403`. |
 | RN103 | Editar turma não muda o curso; desativar é lógico e exige turma sem alunos ativos. |
 | RN104–RN107 | Matrícula lógica; `alunos-elegiveis` alimenta o bloqueio na tela; escritas auditadas (`Classe`). |
+| RN108 | **Quantidade de alunos na turma (CRI-015)**: `quantidadeMaximaAlunos` nulo = ilimitada; ≥ 1 quando informado; não pode ficar abaixo dos matriculados. O `ClasseDto` traz `ilimitada` e `vagasDisponiveis`. |
+| RN109 | **Limite na matrícula (CRI-015)**: turma lotada recusa nova matrícula (`409`); na tela o botão Matricular fica desabilitado com o alerta "Turma lotada". |
 
 ### 4.2 Aulas
 
@@ -278,6 +280,7 @@ escolha do “Novo dossiê”.
 | dossiê: tipo, disponibilidade e parâmetro/conjunto dinâmico | 28 casos em `DossieVocalTests` |
 | tipos de dossiê com seções/itens livres (CRI-013) | 11 casos em `DossieTipoFormularioTests` |
 | turmas: N por curso, aluno uma vez por curso, editar/desativar/elegíveis | 12 casos novos em `AlunoEClasseTests` |
+| turmas: limite de alunos ou ilimitada (CRI-015) | 5 casos novos em `AlunoEClasseTests` |
 
 ### 7.2 Frontend + navegador
 

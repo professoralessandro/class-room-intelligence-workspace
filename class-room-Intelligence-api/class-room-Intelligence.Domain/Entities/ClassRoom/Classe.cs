@@ -35,6 +35,14 @@ namespace ClassRoomIntelligence.Domain.Entities.ClassRoom
         [MaxLength(30)]
         public string? Turno { get; set; }
 
+        /// <summary>
+        /// Quantidade MAXIMA de alunos da turma (CRI-015). NULO = ILIMITADA
+        /// (a turma aceita qualquer numero de alunos). Quando preenchida, a
+        /// matricula recusa (409) quem passaria do limite -- ver
+        /// <see cref="ClasseService.MatricularAsync"/>.
+        /// </summary>
+        public int? QuantidadeMaximaAlunos { get; set; }
+
         public bool Ativo { get; set; } = true;
 
         public Projeto? Projeto { get; set; }
